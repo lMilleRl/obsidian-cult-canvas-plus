@@ -25,6 +25,663 @@
  *   Licensed under the SIL Open Font License, Version 1.1 (OFL.txt in the repository, https://openfontlicense.org).
  */
 const obsidian = require('obsidian');
+var FORK_FEATURES = (() => {
+  var __defProp = Object.defineProperty;
+  var __getOwnPropDesc = Object.getOwnPropertyDescriptor;
+  var __getOwnPropNames = Object.getOwnPropertyNames;
+  var __hasOwnProp = Object.prototype.hasOwnProperty;
+  var __export = (target, all) => {
+    for (var name in all)
+      __defProp(target, name, { get: all[name], enumerable: true });
+  };
+  var __copyProps = (to, from, except, desc) => {
+    if (from && typeof from === "object" || typeof from === "function") {
+      for (let key of __getOwnPropNames(from))
+        if (!__hasOwnProp.call(to, key) && key !== except)
+          __defProp(to, key, { get: () => from[key], enumerable: !(desc = __getOwnPropDesc(from, key)) || desc.enumerable });
+    }
+    return to;
+  };
+  var __toCommonJS = (mod) => __copyProps(__defProp({}, "__esModule", { value: true }), mod);
+
+  // src/features/index.js
+  var index_exports = {};
+  __export(index_exports, {
+    autoSnap: () => auto_snap_exports,
+    frontmatterLinks: () => frontmatter_links_exports,
+    graphExport: () => graph_export_exports,
+    presets: () => presets_exports
+  });
+
+  // src/features/auto-snap.js
+  var auto_snap_exports = {};
+  __export(auto_snap_exports, {
+    DEFAULT_HYSTERESIS: () => DEFAULT_HYSTERESIS,
+    DEFAULT_MIN_GAP_SWITCH: () => DEFAULT_MIN_GAP_SWITCH,
+    computeAutoSides: () => computeAutoSides,
+    getNodeBox: () => getNodeBox,
+    isEdgeSidesLocked: () => isEdgeSidesLocked,
+    setEdgeSidesLockedData: () => setEdgeSidesLockedData,
+    shouldAutoSnapEdge: () => shouldAutoSnapEdge,
+    sideOrientation: () => sideOrientation,
+    snapConnectedEdges: () => snapConnectedEdges,
+    snapEdgeSides: () => snapEdgeSides
+  });
+  var DEFAULT_HYSTERESIS = 0.18;
+  var DEFAULT_MIN_GAP_SWITCH = 8;
+  function getNodeBox(node) {
+    if (!node) return null;
+    const x = Number(node.x);
+    const y = Number(node.y);
+    const width = Number(node.width);
+    const height = Number(node.height);
+    if (!Number.isFinite(x) || !Number.isFinite(y) || !Number.isFinite(width) || !Number.isFinite(height)) {
+      return null;
+    }
+    return { x, y, width: Math.max(0, width), height: Math.max(0, height) };
+  }
+  function sideOrientation(side) {
+    if (side === "left" || side === "right") return "horizontal";
+    if (side === "top" || side === "bottom") return "vertical";
+    return null;
+  }
+  function computeAutoSides(fromBox, toBox, prevFromSide = null, prevToSide = null, options = {}) {
+    const from = getNodeBox(fromBox);
+    const to = getNodeBox(toBox);
+    if (!from || !to) {
+      return {
+        fromSide: prevFromSide || "right",
+        toSide: prevToSide || "left"
+      };
+    }
+    const hysteresis = Number.isFinite(options.hysteresis) ? Math.max(0, options.hysteresis) : DEFAULT_HYSTERESIS;
+    const minGapSwitch = Number.isFinite(options.minGapSwitch) ? Math.max(0, options.minGapSwitch) : DEFAULT_MIN_GAP_SWITCH;
+    const fcX = from.x + from.width / 2;
+    const fcY = from.y + from.height / 2;
+    const tcX = to.x + to.width / 2;
+    const tcY = to.y + to.height / 2;
+    const dx = tcX - fcX;
+    const dy = tcY - fcY;
+    const absDx = Math.abs(dx);
+    const absDy = Math.abs(dy);
+    if (absDx < 1 && absDy < 1) {
+      return {
+        fromSide: prevFromSide || "right",
+        toSide: prevToSide || "left"
+      };
+    }
+    const halfW = (from.width + to.width) / 2;
+    const halfH = (from.height + to.height) / 2;
+    const gapX = absDx - halfW;
+    const gapY = absDy - halfH;
+    const prevOrient = sideOrientation(prevFromSide) || sideOrientation(prevToSide);
+    const factor = 1 + hysteresis;
+    let orientation;
+    if (gapX > 0 && gapY <= 0) {
+      orientation = "horizontal";
+    } else if (gapY > 0 && gapX <= 0) {
+      orientation = "vertical";
+    } else if (gapX > 0 && gapY > 0) {
+      if (prevOrient === "horizontal") {
+        orientation = gapY > gapX * factor && gapY - gapX > minGapSwitch ? "vertical" : "horizontal";
+      } else if (prevOrient === "vertical") {
+        orientation = gapX > gapY * factor && gapX - gapY > minGapSwitch ? "horizontal" : "vertical";
+      } else {
+        orientation = gapX >= gapY ? "horizontal" : "vertical";
+      }
+    } else {
+      const nx = absDx / Math.max(1, halfW);
+      const ny = absDy / Math.max(1, halfH);
+      if (prevOrient === "horizontal") {
+        orientation = ny > nx * factor ? "vertical" : "horizontal";
+      } else if (prevOrient === "vertical") {
+        orientation = nx > ny * factor ? "horizontal" : "vertical";
+      } else {
+        orientation = nx >= ny ? "horizontal" : "vertical";
+      }
+    }
+    if (orientation === "horizontal") {
+      return dx >= 0 ? { fromSide: "right", toSide: "left" } : { fromSide: "left", toSide: "right" };
+    }
+    return dy >= 0 ? { fromSide: "bottom", toSide: "top" } : { fromSide: "top", toSide: "bottom" };
+  }
+  function isEdgeSidesLocked(edge) {
+    if (!edge) return false;
+    return Boolean(edge.cultLockSides || edge.unknownData && edge.unknownData.cultLockSides);
+  }
+  function setEdgeSidesLockedData(data, locked) {
+    const next = { ...data || {} };
+    if (locked) next.cultLockSides = true;
+    else delete next.cultLockSides;
+    return next;
+  }
+  function shouldAutoSnapEdge(edge, autoSnapEnabled = true) {
+    if (!autoSnapEnabled || !edge) return false;
+    if (isEdgeSidesLocked(edge)) return false;
+    if (!edge.from || !edge.to || !edge.from.node || !edge.to.node) return false;
+    if (edge.from.node === edge.to.node) return false;
+    return true;
+  }
+  function snapEdgeSides(edge, options = {}) {
+    if (!shouldAutoSnapEdge(edge, options.enabled !== false)) return false;
+    const prevFrom = edge.from.side;
+    const prevTo = edge.to.side;
+    const { fromSide, toSide } = computeAutoSides(edge.from.node, edge.to.node, prevFrom, prevTo, options);
+    if (fromSide === prevFrom && toSide === prevTo) return false;
+    if (typeof edge.getData === "function" && typeof edge.setData === "function") {
+      const data = edge.getData();
+      edge.setData({ ...data, fromSide, toSide });
+    } else {
+      edge.from.side = fromSide;
+      edge.to.side = toSide;
+    }
+    if (typeof edge.updatePath === "function") edge.updatePath();
+    return true;
+  }
+  function snapConnectedEdges(canvas, movedNodes = null, options = {}) {
+    if (!canvas || !canvas.edges || options.enabled === false) return 0;
+    const filterSet = movedNodes ? new Set(movedNodes) : null;
+    let updated = 0;
+    for (const edge of canvas.edges.values()) {
+      if (filterSet && !filterSet.has(edge.from && edge.from.node) && !filterSet.has(edge.to && edge.to.node)) {
+        continue;
+      }
+      if (snapEdgeSides(edge, options)) {
+        if (typeof canvas.markMoved === "function") canvas.markMoved(edge);
+        if (typeof canvas.markDirty === "function") canvas.markDirty(edge);
+        updated++;
+      }
+    }
+    return updated;
+  }
+
+  // src/features/frontmatter-links.js
+  var frontmatter_links_exports = {};
+  __export(frontmatter_links_exports, {
+    DEFAULT_LINKS_PROPERTY: () => DEFAULT_LINKS_PROPERTY,
+    addLinkToFrontmatter: () => addLinkToFrontmatter,
+    extractLinkTarget: () => extractLinkTarget,
+    formatWikilink: () => formatWikilink,
+    getEdgeMarkdownPair: () => getEdgeMarkdownPair,
+    getMarkdownFileFromNode: () => getMarkdownFileFromNode,
+    handleEdgeCreatedLink: () => handleEdgeCreatedLink,
+    handleEdgeRemovedLink: () => handleEdgeRemovedLink,
+    hasOtherLinkedEdge: () => hasOtherLinkedEdge,
+    isMarkdownFile: () => isMarkdownFile,
+    isUnlinkedEdge: () => isUnlinkedEdge,
+    normalizeLinksList: () => normalizeLinksList,
+    removeLinkFromFrontmatter: () => removeLinkFromFrontmatter,
+    setEdgeUnlinkedData: () => setEdgeUnlinkedData,
+    syncBidirectionalLink: () => syncBidirectionalLink,
+    toggleEdgeLinkState: () => toggleEdgeLinkState
+  });
+  var DEFAULT_LINKS_PROPERTY = "\u0441\u0432\u044F\u0437\u0438";
+  function isMarkdownFile(file) {
+    if (!file || typeof file !== "object") return false;
+    if (typeof file.extension === "string") {
+      return file.extension.toLowerCase() === "md";
+    }
+    if (typeof file.path === "string") {
+      return file.path.toLowerCase().endsWith(".md");
+    }
+    return false;
+  }
+  function getMarkdownFileFromNode(node, vault = null) {
+    if (!node || typeof node !== "object") return null;
+    const data = typeof node.getData === "function" ? node.getData() : node;
+    const nodeType = data && data.type ? data.type : node.type;
+    if (nodeType && nodeType !== "file") return null;
+    if (node.file && isMarkdownFile(node.file)) {
+      return node.file;
+    }
+    const filePath = data && typeof data.file === "string" && data.file || typeof node.filePath === "string" && node.filePath || null;
+    if (!filePath || !filePath.toLowerCase().endsWith(".md")) return null;
+    if (vault && typeof vault.getAbstractFileByPath === "function") {
+      const resolved = vault.getAbstractFileByPath(filePath);
+      if (resolved && isMarkdownFile(resolved)) return resolved;
+    }
+    if (!vault) {
+      const slash = filePath.lastIndexOf("/");
+      const fileName = slash >= 0 ? filePath.slice(slash + 1) : filePath;
+      const basename = fileName.replace(/\.md$/i, "");
+      return { path: filePath, basename, extension: "md" };
+    }
+    return null;
+  }
+  function formatWikilink(file) {
+    if (!file) return "";
+    if (typeof file.basename === "string" && file.basename.length > 0) {
+      return `[[${file.basename}]]`;
+    }
+    if (typeof file.path === "string") {
+      const slash = file.path.lastIndexOf("/");
+      const name = (slash >= 0 ? file.path.slice(slash + 1) : file.path).replace(/\.md$/i, "");
+      return `[[${name}]]`;
+    }
+    return "";
+  }
+  function extractLinkTarget(entry) {
+    if (typeof entry !== "string") return "";
+    let s = entry.trim();
+    if (s.startsWith("[[") && s.endsWith("]]")) {
+      s = s.slice(2, -2).trim();
+    }
+    const pipeIdx = s.indexOf("|");
+    if (pipeIdx >= 0) s = s.slice(0, pipeIdx).trim();
+    const hashIdx = s.indexOf("#");
+    if (hashIdx >= 0) s = s.slice(0, hashIdx).trim();
+    const slashIdx = s.lastIndexOf("/");
+    if (slashIdx >= 0) s = s.slice(slashIdx + 1).trim();
+    return s.replace(/\.md$/i, "");
+  }
+  function normalizeLinksList(raw) {
+    if (raw === void 0 || raw === null) return [];
+    if (Array.isArray(raw)) {
+      return raw.filter((v) => v !== void 0 && v !== null && String(v).trim() !== "").map((v) => typeof v === "string" ? v : String(v));
+    }
+    if (typeof raw === "string") {
+      const trimmed = raw.trim();
+      return trimmed ? [trimmed] : [];
+    }
+    return [String(raw)];
+  }
+  function addLinkToFrontmatter(frontmatter, targetLink, propName = DEFAULT_LINKS_PROPERTY) {
+    if (!frontmatter || typeof frontmatter !== "object" || !targetLink) return false;
+    const targetNorm = extractLinkTarget(targetLink).toLowerCase();
+    if (!targetNorm) return false;
+    const list = normalizeLinksList(frontmatter[propName]);
+    const exists = list.some((item) => extractLinkTarget(item).toLowerCase() === targetNorm);
+    if (exists) {
+      if (!Array.isArray(frontmatter[propName])) {
+        frontmatter[propName] = list;
+        return true;
+      }
+      return false;
+    }
+    list.push(targetLink);
+    frontmatter[propName] = list;
+    return true;
+  }
+  function removeLinkFromFrontmatter(frontmatter, targetLink, propName = DEFAULT_LINKS_PROPERTY) {
+    if (!frontmatter || typeof frontmatter !== "object" || !targetLink) return false;
+    if (!(propName in frontmatter) || frontmatter[propName] === void 0 || frontmatter[propName] === null) {
+      return false;
+    }
+    const targetNorm = extractLinkTarget(targetLink).toLowerCase();
+    if (!targetNorm) return false;
+    const list = normalizeLinksList(frontmatter[propName]);
+    const next = list.filter((item) => extractLinkTarget(item).toLowerCase() !== targetNorm);
+    if (next.length === list.length) return false;
+    frontmatter[propName] = next;
+    return true;
+  }
+  function isUnlinkedEdge(edge) {
+    if (!edge) return false;
+    return Boolean(edge.cultUnlinked || edge.unknownData && edge.unknownData.cultUnlinked);
+  }
+  function setEdgeUnlinkedData(data, unlinked) {
+    const next = { ...data || {} };
+    if (unlinked) next.cultUnlinked = true;
+    else delete next.cultUnlinked;
+    return next;
+  }
+  function getEdgeMarkdownPair(edge, vault = null) {
+    if (!edge || !edge.from || !edge.to) return null;
+    const fromFile = getMarkdownFileFromNode(edge.from.node, vault);
+    const toFile = getMarkdownFileFromNode(edge.to.node, vault);
+    if (!fromFile || !toFile) return null;
+    if (fromFile.path && toFile.path && fromFile.path === toFile.path) return null;
+    return { fromFile, toFile };
+  }
+  function hasOtherLinkedEdge(edgesIterable, excludeEdgeId, pathA, pathB, vault = null) {
+    if (!edgesIterable || !pathA || !pathB) return false;
+    for (const edge of edgesIterable) {
+      if (!edge) continue;
+      if (excludeEdgeId && edge.id === excludeEdgeId) continue;
+      if (isUnlinkedEdge(edge)) continue;
+      const pair = getEdgeMarkdownPair(edge, vault);
+      if (!pair) continue;
+      const a = pair.fromFile.path;
+      const b = pair.toFile.path;
+      if (a === pathA && b === pathB || a === pathB && b === pathA) {
+        return true;
+      }
+    }
+    return false;
+  }
+  async function syncBidirectionalLink(app, fileA, fileB, action, propName = DEFAULT_LINKS_PROPERTY) {
+    if (!app || !app.fileManager || typeof app.fileManager.processFrontMatter !== "function") {
+      return { changedA: false, changedB: false, linkA: "", linkB: "" };
+    }
+    if (!isMarkdownFile(fileA) || !isMarkdownFile(fileB) || fileA.path === fileB.path) {
+      return { changedA: false, changedB: false, linkA: "", linkB: "" };
+    }
+    const linkToB = formatWikilink(fileB);
+    const linkToA = formatWikilink(fileA);
+    const mutate = action === "remove" ? removeLinkFromFrontmatter : addLinkToFrontmatter;
+    let changedA = false;
+    let changedB = false;
+    await app.fileManager.processFrontMatter(fileA, (fm) => {
+      changedA = mutate(fm, linkToB, propName);
+    });
+    await app.fileManager.processFrontMatter(fileB, (fm) => {
+      changedB = mutate(fm, linkToA, propName);
+    });
+    return { changedA, changedB, linkA: linkToB, linkB: linkToA };
+  }
+  async function handleEdgeCreatedLink(app, edge, { unlinked = false, propName = DEFAULT_LINKS_PROPERTY } = {}) {
+    if (unlinked || isUnlinkedEdge(edge)) {
+      return { synced: false, reason: "unlinked" };
+    }
+    const pair = getEdgeMarkdownPair(edge, app && app.vault);
+    if (!pair) {
+      return { synced: false, reason: "not-markdown-pair" };
+    }
+    const result = await syncBidirectionalLink(app, pair.fromFile, pair.toFile, "add", propName);
+    return { synced: result.changedA || result.changedB, pair, ...result };
+  }
+  async function handleEdgeRemovedLink(app, canvas, removedEdge, propName = DEFAULT_LINKS_PROPERTY) {
+    if (!removedEdge || isUnlinkedEdge(removedEdge)) {
+      return { removed: false, reason: "unlinked" };
+    }
+    const vault = app && app.vault;
+    const pair = getEdgeMarkdownPair(removedEdge, vault);
+    if (!pair) {
+      return { removed: false, reason: "not-markdown-pair" };
+    }
+    const edges = canvas && canvas.edges ? canvas.edges.values() : [];
+    if (hasOtherLinkedEdge(edges, removedEdge.id, pair.fromFile.path, pair.toFile.path, vault)) {
+      return { removed: false, reason: "other-edge-exists", pair };
+    }
+    const result = await syncBidirectionalLink(app, pair.fromFile, pair.toFile, "remove", propName);
+    return { removed: result.changedA || result.changedB, pair, ...result };
+  }
+  async function toggleEdgeLinkState(app, canvas, edge, propName = DEFAULT_LINKS_PROPERTY) {
+    if (!edge) return { toggled: false, unlinked: false };
+    const currentlyUnlinked = isUnlinkedEdge(edge);
+    const nextUnlinked = !currentlyUnlinked;
+    if (typeof edge.getData === "function" && typeof edge.setData === "function") {
+      edge.setData(setEdgeUnlinkedData(edge.getData(), nextUnlinked));
+    } else {
+      edge.unknownData = setEdgeUnlinkedData(edge.unknownData, nextUnlinked);
+    }
+    const vault = app && app.vault;
+    const pair = getEdgeMarkdownPair(edge, vault);
+    if (!pair) {
+      return { toggled: true, unlinked: nextUnlinked, synced: false, reason: "not-markdown-pair" };
+    }
+    if (nextUnlinked) {
+      const edges = canvas && canvas.edges ? canvas.edges.values() : [];
+      if (hasOtherLinkedEdge(edges, edge.id, pair.fromFile.path, pair.toFile.path, vault)) {
+        return { toggled: true, unlinked: true, synced: false, reason: "other-edge-exists", pair };
+      }
+      const res2 = await syncBidirectionalLink(app, pair.fromFile, pair.toFile, "remove", propName);
+      return { toggled: true, unlinked: true, synced: res2.changedA || res2.changedB, pair, ...res2 };
+    }
+    const res = await syncBidirectionalLink(app, pair.fromFile, pair.toFile, "add", propName);
+    return { toggled: true, unlinked: false, synced: res.changedA || res.changedB, pair, ...res };
+  }
+
+  // src/features/presets.js
+  var presets_exports = {};
+  __export(presets_exports, {
+    PRESET_LIST: () => PRESET_LIST,
+    buildPreset: () => buildPreset
+  });
+  var PRESET_LIST = [
+    { id: "core-loop", icon: "refresh-cw", titleKey: "preset.coreLoop.title", descKey: "preset.coreLoop.desc" },
+    { id: "meta-loop", icon: "layers", titleKey: "preset.metaLoop.title", descKey: "preset.metaLoop.desc" },
+    { id: "resource-loop", icon: "Coins", fallbackIcon: "git-branch", titleKey: "preset.resourceLoop.title", descKey: "preset.resourceLoop.desc" },
+    { id: "scene-map", icon: "map", titleKey: "preset.sceneMap.title", descKey: "preset.sceneMap.desc" },
+    { id: "character-relations", icon: "users", titleKey: "preset.characterRelations.title", descKey: "preset.characterRelations.desc" }
+  ];
+  function defaultIdGen() {
+    let seq = 0;
+    const prefix = Math.random().toString(36).slice(2, 10);
+    return () => `${prefix}${(++seq).toString(36).padStart(4, "0")}`;
+  }
+  function makeTextNode(id, x, y, width, height, text, color, styleAttributes = null) {
+    const node = { id, type: "text", x: Math.round(x), y: Math.round(y), width, height, text };
+    if (color) node.color = color;
+    if (styleAttributes) node.styleAttributes = styleAttributes;
+    return node;
+  }
+  function makeGroupNode(id, x, y, width, height, label, color) {
+    const node = { id, type: "group", x: Math.round(x), y: Math.round(y), width, height, label };
+    if (color) node.color = color;
+    return node;
+  }
+  function makeEdge(id, fromNode, fromSide, toNode, toSide, label = "", extra = null) {
+    const edge = { id, fromNode, fromSide, toNode, toSide };
+    if (label) edge.label = label;
+    if (extra && typeof extra === "object") Object.assign(edge, extra);
+    return edge;
+  }
+  function buildPreset(presetId, center = { x: 0, y: 0 }, translate = (k) => k, createId = null) {
+    const nextId = typeof createId === "function" ? createId : defaultIdGen();
+    const cx = Number.isFinite(center && center.x) ? center.x : 0;
+    const cy = Number.isFinite(center && center.y) ? center.y : 0;
+    const tr = (key) => typeof translate === "function" ? translate(key) : key;
+    const nodes = [];
+    const edges = [];
+    if (presetId === "core-loop") {
+      const gId = nextId();
+      const n1 = nextId();
+      const n2 = nextId();
+      const n3 = nextId();
+      const n4 = nextId();
+      nodes.push(
+        makeGroupNode(gId, cx - 420, cy - 260, 840, 520, tr("preset.coreLoop.title"), "5"),
+        makeTextNode(n1, cx - 120, cy - 210, 240, 100, tr("preset.coreLoop.action"), "5"),
+        makeTextNode(n2, cx + 150, cy - 50, 240, 100, tr("preset.coreLoop.challenge"), "1"),
+        makeTextNode(n3, cx - 120, cy + 110, 240, 100, tr("preset.coreLoop.reward"), "4"),
+        makeTextNode(n4, cx - 390, cy - 50, 240, 100, tr("preset.coreLoop.upgrade"), "6")
+      );
+      edges.push(
+        makeEdge(nextId(), n1, "right", n2, "top", tr("preset.coreLoop.e1")),
+        makeEdge(nextId(), n2, "bottom", n3, "right", tr("preset.coreLoop.e2")),
+        makeEdge(nextId(), n3, "left", n4, "bottom", tr("preset.coreLoop.e3")),
+        makeEdge(nextId(), n4, "top", n1, "left", tr("preset.coreLoop.e4"))
+      );
+      return { presetId, nodes, edges };
+    }
+    if (presetId === "meta-loop") {
+      const gId = nextId();
+      const n1 = nextId();
+      const n2 = nextId();
+      const n3 = nextId();
+      const n4 = nextId();
+      nodes.push(
+        makeGroupNode(gId, cx - 440, cy - 260, 880, 520, tr("preset.metaLoop.title"), "6"),
+        makeTextNode(n1, cx - 130, cy - 210, 260, 100, tr("preset.metaLoop.session"), "5"),
+        makeTextNode(n2, cx + 150, cy - 50, 260, 100, tr("preset.metaLoop.progress"), "4"),
+        makeTextNode(n3, cx - 130, cy + 110, 260, 100, tr("preset.metaLoop.unlock"), "6"),
+        makeTextNode(n4, cx - 410, cy - 50, 260, 100, tr("preset.metaLoop.goal"), "3")
+      );
+      edges.push(
+        makeEdge(nextId(), n1, "right", n2, "top", tr("preset.metaLoop.e1")),
+        makeEdge(nextId(), n2, "bottom", n3, "right", tr("preset.metaLoop.e2")),
+        makeEdge(nextId(), n3, "left", n4, "bottom", tr("preset.metaLoop.e3")),
+        makeEdge(nextId(), n4, "top", n1, "left", tr("preset.metaLoop.e4"))
+      );
+      return { presetId, nodes, edges };
+    }
+    if (presetId === "resource-loop") {
+      const gId = nextId();
+      const nSrc = nextId();
+      const nConv = nextId();
+      const nPool = nextId();
+      const nSink = nextId();
+      const nLock = nextId();
+      nodes.push(
+        makeGroupNode(gId, cx - 480, cy - 230, 960, 460, tr("preset.resourceLoop.title"), "4"),
+        makeTextNode(nSrc, cx - 440, cy - 160, 220, 100, tr("preset.resourceLoop.source"), "4"),
+        makeTextNode(nConv, cx - 110, cy - 160, 220, 100, tr("preset.resourceLoop.converter"), "5"),
+        makeTextNode(nPool, cx + 220, cy - 160, 220, 100, tr("preset.resourceLoop.pool"), "3"),
+        makeTextNode(nSink, cx + 220, cy + 60, 220, 100, tr("preset.resourceLoop.sink"), "1"),
+        makeTextNode(nLock, cx - 110, cy + 60, 220, 100, tr("preset.resourceLoop.lock"), "2")
+      );
+      edges.push(
+        makeEdge(nextId(), nSrc, "right", nConv, "left", "+"),
+        makeEdge(nextId(), nConv, "right", nPool, "left", tr("preset.resourceLoop.eConvert")),
+        makeEdge(nextId(), nPool, "bottom", nSink, "top", "-"),
+        makeEdge(nextId(), nSink, "left", nLock, "right", tr("preset.resourceLoop.eUnlock")),
+        makeEdge(nextId(), nLock, "left", nSrc, "bottom", tr("preset.resourceLoop.eFeedback"))
+      );
+      return { presetId, nodes, edges };
+    }
+    if (presetId === "scene-map") {
+      const gId = nextId();
+      const s1 = nextId();
+      const s2 = nextId();
+      const s3 = nextId();
+      const sTwist = nextId();
+      const sAtmo = nextId();
+      nodes.push(
+        makeGroupNode(gId, cx - 490, cy - 240, 980, 490, tr("preset.sceneMap.group"), "5"),
+        makeTextNode(s1, cx - 450, cy - 160, 230, 110, tr("preset.sceneMap.scene1"), "5"),
+        makeTextNode(s2, cx - 115, cy - 160, 230, 110, tr("preset.sceneMap.scene2"), "3"),
+        makeTextNode(s3, cx + 220, cy - 160, 230, 110, tr("preset.sceneMap.scene3"), "1"),
+        makeTextNode(sTwist, cx - 115, cy + 60, 230, 110, tr("preset.sceneMap.twist"), "6"),
+        makeTextNode(sAtmo, cx - 450, cy + 60, 230, 110, tr("preset.sceneMap.atmosphere"), "4", { gbKind: "sticky" })
+      );
+      edges.push(
+        makeEdge(nextId(), s1, "right", s2, "left", tr("preset.sceneMap.eTransition")),
+        makeEdge(nextId(), s2, "right", s3, "left", tr("preset.sceneMap.eEscalation")),
+        makeEdge(nextId(), sTwist, "top", s2, "bottom", tr("preset.sceneMap.eHint"), { cultUnlinked: true }),
+        makeEdge(nextId(), sTwist, "right", s3, "bottom", tr("preset.sceneMap.eReveal"), { cultUnlinked: true })
+      );
+      return { presetId, nodes, edges };
+    }
+    if (presetId === "character-relations") {
+      const gId = nextId();
+      const p = nextId();
+      const ally = nextId();
+      const shadow = nextId();
+      const motive = nextId();
+      nodes.push(
+        makeGroupNode(gId, cx - 440, cy - 260, 880, 520, tr("preset.characterRelations.title"), "2"),
+        makeTextNode(p, cx - 120, cy - 60, 240, 110, tr("preset.characterRelations.protagonist"), "5"),
+        makeTextNode(ally, cx - 400, cy - 200, 220, 100, tr("preset.characterRelations.ally"), "4"),
+        makeTextNode(shadow, cx + 180, cy - 200, 220, 100, tr("preset.characterRelations.antagonist"), "1"),
+        makeTextNode(motive, cx - 120, cy + 120, 240, 100, tr("preset.characterRelations.motive"), "6", { gbKind: "sticky" })
+      );
+      edges.push(
+        makeEdge(nextId(), ally, "bottom", p, "left", tr("preset.characterRelations.eTrust")),
+        makeEdge(nextId(), p, "right", shadow, "bottom", tr("preset.characterRelations.eConflict")),
+        makeEdge(nextId(), ally, "right", shadow, "left", tr("preset.characterRelations.eTension"), { cultUnlinked: true }),
+        makeEdge(nextId(), motive, "top", p, "bottom", tr("preset.characterRelations.eDrives"))
+      );
+      return { presetId, nodes, edges };
+    }
+    throw new Error(`Unknown preset: ${presetId}`);
+  }
+
+  // src/features/graph-export.js
+  var graph_export_exports = {};
+  __export(graph_export_exports, {
+    GRAPH_EXPORT_FORMAT: () => GRAPH_EXPORT_FORMAT,
+    GRAPH_EXPORT_VERSION: () => GRAPH_EXPORT_VERSION,
+    buildExportFilePath: () => buildExportFilePath,
+    exportCanvasToGraphJson: () => exportCanvasToGraphJson,
+    resolveNoteBasename: () => resolveNoteBasename
+  });
+  var GRAPH_EXPORT_FORMAT = "cult-canvas-graph";
+  var GRAPH_EXPORT_VERSION = 1;
+  function rectContainsCenter(group, node) {
+    const cx = node.x + node.width / 2;
+    const cy = node.y + node.height / 2;
+    return cx >= group.x && cx <= group.x + group.width && cy >= group.y && cy <= group.y + group.height;
+  }
+  function resolveNoteBasename(filePath) {
+    if (typeof filePath !== "string" || !filePath) return null;
+    const slash = filePath.lastIndexOf("/");
+    const name = slash >= 0 ? filePath.slice(slash + 1) : filePath;
+    if (!name.toLowerCase().endsWith(".md")) return null;
+    return name.slice(0, -3);
+  }
+  function buildExportFilePath(canvasPath) {
+    if (typeof canvasPath !== "string" || !canvasPath.trim()) {
+      return "canvas-export.graph.json";
+    }
+    return canvasPath.replace(/\.canvas$/i, "") + ".graph.json";
+  }
+  function exportCanvasToGraphJson(canvasData, options = {}) {
+    const rawNodes = Array.isArray(canvasData && canvasData.nodes) ? canvasData.nodes : [];
+    const rawEdges = Array.isArray(canvasData && canvasData.edges) ? canvasData.edges : [];
+    const groups = [];
+    const nonGroupNodes = [];
+    for (const n of rawNodes) {
+      if (!n || typeof n !== "object") continue;
+      if (n.type === "group") {
+        groups.push({
+          id: n.id,
+          label: n.label || "",
+          x: n.x,
+          y: n.y,
+          width: n.width,
+          height: n.height,
+          color: n.color || null
+        });
+      } else {
+        nonGroupNodes.push(n);
+      }
+    }
+    const groupsByArea = [...groups].sort((a, b) => a.width * a.height - b.width * b.height);
+    const nodes = nonGroupNodes.map((n) => {
+      const enclosing = groupsByArea.find((g) => rectContainsCenter(g, n));
+      const sa = n.styleAttributes || {};
+      const kind = n.gbStroke ? "stroke" : sa.gbKind || sa.shape || n.type || "text";
+      const out = {
+        id: n.id,
+        type: n.type || "text",
+        kind,
+        x: n.x,
+        y: n.y,
+        width: n.width,
+        height: n.height,
+        color: n.color || null,
+        groupId: enclosing ? enclosing.id : null
+      };
+      if (n.type === "text") {
+        out.text = typeof n.text === "string" ? n.text : "";
+      } else if (n.type === "file") {
+        const filePath = typeof n.file === "string" ? n.file : "";
+        const isMarkdown = filePath.toLowerCase().endsWith(".md");
+        out.filePath = filePath;
+        out.isMarkdown = isMarkdown;
+        if (isMarkdown) {
+          out.noteName = resolveNoteBasename(filePath);
+        }
+        if (n.subpath) out.subpath = n.subpath;
+      } else if (n.type === "link") {
+        out.url = n.url || "";
+      }
+      return out;
+    });
+    const edges = rawEdges.filter((e) => e && typeof e === "object").map((e) => ({
+      id: e.id,
+      fromNode: e.fromNode,
+      fromSide: e.fromSide || null,
+      toNode: e.toNode,
+      toSide: e.toSide || null,
+      label: e.label || "",
+      color: e.color || null,
+      linked: !isUnlinkedEdge(e),
+      lockedSides: isEdgeSidesLocked(e)
+    }));
+    return {
+      format: GRAPH_EXPORT_FORMAT,
+      version: GRAPH_EXPORT_VERSION,
+      exportedAt: options.exportedAt || (/* @__PURE__ */ new Date()).toISOString(),
+      sourceCanvas: options.sourceCanvas || null,
+      groups,
+      nodes,
+      edges
+    };
+  }
+  return __toCommonJS(index_exports);
+})();
 
 /* eslint-disable @typescript-eslint/no-unused-expressions -- vendored minified library, kept byte for byte */
 const PF = (function () {
@@ -91,7 +748,7 @@ const POPUP_CONTROLS = {
   sticky: ['type', 'fill', '|', ...TEXT_CONTROLS],
   text: ['type', '|', ...TEXT_CONTROLS, 'fill'],
   stroke: ['inkColor', 'inkWidth'],
-  edge: ['edgeColor', 'edgeLine', 'edgeEnds'],
+  edge: ['edgeColor', 'edgeLine', 'edgeEnds', '|', 'edgeLock'],
   frame: ['fill', 'border'],
   image: ['border'],
   note: ['border', '|', 'size'],
@@ -147,7 +804,7 @@ const MOD_LABEL = IS_MAC ? '⌘' : 'Ctrl';
 // styleDefaults: element kind -> its last applied style (see styleKindOf and styleSnapshot)
 // language: interface language, a key of STRINGS
 // markerColor: a MARKER_COLORS id or a colour of one's own '#RRGGBB'; markerRecentColors: the own colours, newest first
-const DEFAULT_SETTINGS = { language: 'en', markerColor: 'red', markerRecentColors: [], markerWidth: MARKER_WIDTH.def, shape: 'rect', minimap: true, gridDefaultApplied: false, styleDefaults: {} };
+const DEFAULT_SETTINGS = { language: 'ru', markerColor: 'red', markerRecentColors: [], markerWidth: MARKER_WIDTH.def, shape: 'rect', minimap: true, gridDefaultApplied: false, autoSnapArrows: true, styleDefaults: {} };
 
 // ---------------------------------------------------------------- interface text
 
@@ -191,6 +848,9 @@ const STRINGS = {
     'ac.textOff': 'Advanced Canvas is turned off. Without it bend points on arrows, shapes, sticky notes, marker lines and text sizes do not work.',
     'ac.close': 'Hide until Obsidian restarts',
     'settings.language': 'Language', 'settings.languageDesc': 'Language of the board tools, menus and commands.',
+    'settings.autoSnap': 'Auto-snap arrows', 'settings.autoSnapDesc': 'Automatically attach arrows to the closest side when cards move or resize.',
+    'menu.lockSides': 'Lock arrow sides', 'menu.unlockSides': 'Unlock arrow sides (auto-snap)',
+    'popup.edgeLock': 'Lock arrow sides', 'popup.edgeUnlock': 'Auto-snap arrow sides',
   },
   ru: {
     'color.red': 'Красный', 'color.white': 'Белый', 'color.yellow': 'Жёлтый', 'color.blue': 'Синий', 'color.green': 'Зелёный',
@@ -230,6 +890,9 @@ const STRINGS = {
     'ac.textOff': 'Advanced Canvas выключен. Без него не работают узлы на стрелках, фигуры, стикеры, линии маркера и размеры текста.',
     'ac.close': 'Скрыть до перезапуска Obsidian',
     'settings.language': 'Язык', 'settings.languageDesc': 'Язык панелей доски, меню и команд.',
+    'settings.autoSnap': 'Авто-привязка стрелок', 'settings.autoSnapDesc': 'Автоматически перецеплять стрелки к ближайшей стороне карточки при перемещении и ресайзе.',
+    'menu.lockSides': 'Зафиксировать стороны стрелки', 'menu.unlockSides': 'Авто-привязка сторон', 
+    'popup.edgeLock': 'Зафиксировать стороны', 'popup.edgeUnlock': 'Авто-привязка сторон',
   },
 };
 // The names the language list shows, each in its own language.
@@ -1760,6 +2423,7 @@ class Board {
       let handlers = original.apply(this, args);
       for (const [n, v] of z) if (n.zIndex !== v) { n.zIndex = v; n.renderZIndex(); }
       if (handlers) handlers = board.bendsFollow(handlers);
+      if (handlers) handlers = board.autoSnapFollow(handlers);
       return IS_MAC || !handlers ? handlers : swapAltCtrlHandlers(handlers);
     });
     // Ctrl+D, paste and Alt+drag copies all go through cloneData(data, offset): their bend points move by the offset.
@@ -1772,7 +2436,7 @@ class Board {
       return r;
     });
     // Arrow keys move the selected cards: the bend points between them go along.
-    this.patch(this.canvas, 'nudgeSelection', (original) => function (...args) {
+    this.patch(this.canvas, 'nudgeSelection', (original, board) => function (...args) {
       const nodes = Array.from(this.selection).filter((n) => n.nodeEl);
       const ref = nodes[0];
       const start = ref ? { x: ref.x, y: ref.y } : null;
@@ -1787,7 +2451,8 @@ class Board {
         this.markMoved(edge);
         changed = true;
       }
-      if (changed) this.requestSave();
+      const snapped = board.snapEdgesFor(nodes);
+      if (changed || snapped > 0) this.requestSave();
       return r;
     });
     // A selection box also selects the arrows whose line it touches (Canvas selects only cards).
@@ -2045,6 +2710,58 @@ class Board {
     };
   }
 
+  autoSnapFollow(handlers) {
+    if (!handlers || typeof handlers.move !== 'function') return handlers;
+    const canvas = this.canvas;
+    const call = (fn, args) => (typeof fn === 'function' ? fn(...args) : undefined);
+    const snapSelected = (save) => {
+      if (this.importing) return;
+      const moved = Array.from(canvas.selection).filter((n) => n && n.nodeEl);
+      if (!moved.length) return;
+      const count = this.snapEdgesFor(moved);
+      if (save && count > 0) canvas.requestSave();
+    };
+    return {
+      ...handlers,
+      move: (...args) => {
+        const res = call(handlers.move, args);
+        snapSelected(false);
+        return res;
+      },
+      end: (...args) => {
+        const res = call(handlers.end, args);
+        snapSelected(true);
+        return res;
+      },
+    };
+  }
+
+  snapEdgesFor(nodes = null) {
+    if (this.importing || !this.plugin.settings.autoSnapArrows) return 0;
+    return FORK_FEATURES.autoSnap.snapConnectedEdges(this.canvas, nodes, {
+      enabled: this.plugin.settings.autoSnapArrows,
+    });
+  }
+
+  toggleEdgeSidesLock(edges) {
+    if (!edges || !edges.length) return;
+    const allLocked = edges.every((e) => FORK_FEATURES.autoSnap.isEdgeSidesLocked(e));
+    const nextLocked = !allLocked;
+    this.canvas.pushHistory(this.canvas.getData());
+    for (const edge of edges) {
+      if (typeof edge.getData === 'function' && typeof edge.setData === 'function') {
+        edge.setData(FORK_FEATURES.autoSnap.setEdgeSidesLockedData(edge.getData(), nextLocked));
+      } else {
+        edge.unknownData = FORK_FEATURES.autoSnap.setEdgeSidesLockedData(edge.unknownData, nextLocked);
+      }
+      if (!nextLocked) FORK_FEATURES.autoSnap.snapEdgeSides(edge, { enabled: this.plugin.settings.autoSnapArrows });
+      this.canvas.markMoved(edge);
+      this.canvas.markDirty(edge);
+    }
+    this.canvas.requestSave();
+    this.renderPopup(true);
+  }
+
   // ---------- layers and duplicates
 
   // Canvas draws cards in zIndex order and saves them in that order, so the file keeps the layers.
@@ -2237,6 +2954,11 @@ class Board {
     if (!canvas.readonly && nodes.length) add('gb-edit', t('menu.duplicate'), 'lucide-files', `${MOD_LABEL}+D`, () => this.duplicateSelection());
     const bent = Array.from(canvas.selection).filter((x) => isEdgeItem(x) && waypointsOf(x));
     if (!canvas.readonly && bent.length) add('gb-edit', t('menu.removeBends'), pickIcon(['spline', 'route', 'waypoints']), '', () => this.removeBends(bent));
+    const selectedEdges = Array.from(canvas.selection).filter((x) => isEdgeItem(x));
+    if (!canvas.readonly && selectedEdges.length) {
+      const allLocked = selectedEdges.every((e) => FORK_FEATURES.autoSnap.isEdgeSidesLocked(e));
+      add('gb-edit', t(allLocked ? 'menu.unlockSides' : 'menu.lockSides'), allLocked ? 'unlock' : 'lock', '', () => this.toggleEdgeSidesLock(selectedEdges));
+    }
     this.addHiddenPopupActions(menu, add);
     // Other plugins may still add items: order the sections and label the hotkeys when the menu opens.
     const sort = menu.sort;
@@ -2696,6 +3418,17 @@ class Board {
     } });
   }
 
+  pop_edgeLock(st) {
+    const edges = st.items.filter((x) => isEdgeItem(x));
+    const allLocked = edges.length > 0 && edges.every((e) => FORK_FEATURES.autoSnap.isEdgeSidesLocked(e));
+    this.popButton('edgeLock', {
+      icon: allLocked ? 'lock' : 'unlock',
+      label: t(allLocked ? 'popup.edgeUnlock' : 'popup.edgeLock'),
+      active: allLocked,
+      onClick: () => this.toggleEdgeSidesLock(edges),
+    });
+  }
+
   pop_filter(st) {
     const b = this.popButton('filter', { label: t('popup.filter'), chevron: true, dropdown: (panel) => {
       const list = this.popGroup(panel, '', 'gb-p-list');
@@ -2827,6 +3560,15 @@ class SettingsTab extends obsidian.PluginSettingTab {
           await this.plugin.changeLanguage(value);
           this.display();
         }));
+    new obsidian.Setting(this.containerEl)
+      .setName(t('settings.autoSnap'))
+      .setDesc(t('settings.autoSnapDesc'))
+      .addToggle((tg) => tg
+        .setValue(Boolean(this.plugin.settings.autoSnapArrows))
+        .onChange(async (value) => {
+          this.plugin.settings.autoSnapArrows = value;
+          await this.plugin.saveSettings();
+        }));
   }
 }
 
@@ -2865,7 +3607,13 @@ class CultCanvasPlugin extends obsidian.Plugin {
     });
     on('advanced-canvas:edge-created', (canvas, edge) => {
       const b = board(canvas);
-      if (b && !b.importing) b.applyDefaultEdgeStyle(edge);
+      if (b && !b.importing) {
+        b.applyDefaultEdgeStyle(edge);
+        if (this.settings.autoSnapArrows && FORK_FEATURES.autoSnap.snapEdgeSides(edge, { enabled: true })) {
+          canvas.markMoved(edge);
+          canvas.markDirty(edge);
+        }
+      }
     });
     on('canvas:node-menu', (menu, node) => { const b = node && board(node.canvas); if (b) b.decorateMenu(menu, 'node'); });
     on('canvas:edge-menu', (menu, edge) => { const b = edge && board(edge.canvas); if (b) b.decorateMenu(menu, 'edge'); });
@@ -2875,8 +3623,16 @@ class CultCanvasPlugin extends obsidian.Plugin {
     // so the text looks the same while editing as after it (the rest is in styles.css).
     on('advanced-canvas:node-editing-state-changed', (canvas, node, editing) => { if (editing && this.boards.has(canvas)) void this.styleEditor(node); });
     on('advanced-canvas:node-removed', (canvas) => this.dirtyBoard(canvas));
-    on('advanced-canvas:node-moved', (canvas) => this.dirtyBoard(canvas));
-    on('advanced-canvas:node-resized', (canvas) => this.dirtyBoard(canvas));
+    on('advanced-canvas:node-moved', (canvas, node) => {
+      const b = board(canvas);
+      if (b && !b.importing) b.snapEdgesFor(node ? [node] : null);
+      this.dirtyBoard(canvas);
+    });
+    on('advanced-canvas:node-resized', (canvas, node) => {
+      const b = board(canvas);
+      if (b && !b.importing) b.snapEdgesFor(node ? [node] : null);
+      this.dirtyBoard(canvas);
+    });
     on('advanced-canvas:viewport-changed:after', (canvas) => this.dirtyBoard(canvas));
     on('advanced-canvas:data-loaded:after', (canvas) => { const b = this.boards.get(canvas); if (b) { b.decorateAll(); b.requestRender(); } });
     on('advanced-canvas:canvas-changed', () => this.attachAll());

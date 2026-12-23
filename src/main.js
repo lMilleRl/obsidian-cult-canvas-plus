@@ -25,6 +25,7 @@
  *   Licensed under the SIL Open Font License, Version 1.1 (OFL.txt in the repository, https://openfontlicense.org).
  */
 const obsidian = require('obsidian');
+// @fork-features
 
 /* eslint-disable @typescript-eslint/no-unused-expressions -- vendored minified library, kept byte for byte */
 const PF = (function () {
@@ -91,7 +92,7 @@ const POPUP_CONTROLS = {
   sticky: ['type', 'fill', '|', ...TEXT_CONTROLS],
   text: ['type', '|', ...TEXT_CONTROLS, 'fill'],
   stroke: ['inkColor', 'inkWidth'],
-  edge: ['edgeColor', 'edgeLine', 'edgeEnds'],
+  edge: ['edgeColor', 'edgeLine', 'edgeEnds', '|', 'edgeLock'],
   frame: ['fill', 'border'],
   image: ['border'],
   note: ['border', '|', 'size'],
@@ -147,7 +148,7 @@ const MOD_LABEL = IS_MAC ? '⌘' : 'Ctrl';
 // styleDefaults: element kind -> its last applied style (see styleKindOf and styleSnapshot)
 // language: interface language, a key of STRINGS
 // markerColor: a MARKER_COLORS id or a colour of one's own '#RRGGBB'; markerRecentColors: the own colours, newest first
-const DEFAULT_SETTINGS = { language: 'en', markerColor: 'red', markerRecentColors: [], markerWidth: MARKER_WIDTH.def, shape: 'rect', minimap: true, gridDefaultApplied: false, styleDefaults: {} };
+const DEFAULT_SETTINGS = { language: 'ru', markerColor: 'red', markerRecentColors: [], markerWidth: MARKER_WIDTH.def, shape: 'rect', minimap: true, gridDefaultApplied: false, autoSnapArrows: true, styleDefaults: {} };
 
 // ---------------------------------------------------------------- interface text
 
@@ -191,6 +192,9 @@ const STRINGS = {
     'ac.textOff': 'Advanced Canvas is turned off. Without it bend points on arrows, shapes, sticky notes, marker lines and text sizes do not work.',
     'ac.close': 'Hide until Obsidian restarts',
     'settings.language': 'Language', 'settings.languageDesc': 'Language of the board tools, menus and commands.',
+    'settings.autoSnap': 'Auto-snap arrows', 'settings.autoSnapDesc': 'Automatically attach arrows to the closest side when cards move or resize.',
+    'menu.lockSides': 'Lock arrow sides', 'menu.unlockSides': 'Unlock arrow sides (auto-snap)',
+    'popup.edgeLock': 'Lock arrow sides', 'popup.edgeUnlock': 'Auto-snap arrow sides',
   },
   ru: {
     'color.red': 'Красный', 'color.white': 'Белый', 'color.yellow': 'Жёлтый', 'color.blue': 'Синий', 'color.green': 'Зелёный',
@@ -230,6 +234,9 @@ const STRINGS = {
     'ac.textOff': 'Advanced Canvas выключен. Без него не работают узлы на стрелках, фигуры, стикеры, линии маркера и размеры текста.',
     'ac.close': 'Скрыть до перезапуска Obsidian',
     'settings.language': 'Язык', 'settings.languageDesc': 'Язык панелей доски, меню и команд.',
+    'settings.autoSnap': 'Авто-привязка стрелок', 'settings.autoSnapDesc': 'Автоматически перецеплять стрелки к ближайшей стороне карточки при перемещении и ресайзе.',
+    'menu.lockSides': 'Зафиксировать стороны стрелки', 'menu.unlockSides': 'Авто-привязка сторон', 
+    'popup.edgeLock': 'Зафиксировать стороны', 'popup.edgeUnlock': 'Авто-привязка сторон',
   },
 };
 // The names the language list shows, each in its own language.
@@ -1760,6 +1767,7 @@ class Board {
       let handlers = original.apply(this, args);
       for (const [n, v] of z) if (n.zIndex !== v) { n.zIndex = v; n.renderZIndex(); }
       if (handlers) handlers = board.bendsFollow(handlers);
+      if (handlers) handlers = board.autoSnapFollow(handlers);
       return IS_MAC || !handlers ? handlers : swapAltCtrlHandlers(handlers);
     });
     // Ctrl+D, paste and Alt+drag copies all go through cloneData(data, offset): their bend points move by the offset.
@@ -1772,7 +1780,7 @@ class Board {
       return r;
     });
     // Arrow keys move the selected cards: the bend points between them go along.
-    this.patch(this.canvas, 'nudgeSelection', (original) => function (...args) {
+    this.patch(this.canvas, 'nudgeSelection', (original, board) => function (...args) {
       const nodes = Array.from(this.selection).filter((n) => n.nodeEl);
       const ref = nodes[0];
       const start = ref ? { x: ref.x, y: ref.y } : null;
@@ -1787,7 +1795,8 @@ class Board {
         this.markMoved(edge);
         changed = true;
       }
-      if (changed) this.requestSave();
+      const snapped = board.snapEdgesFor(nodes);
+      if (changed || snapped > 0) this.requestSave();
       return r;
     });
     // A selection box also selects the arrows whose line it touches (Canvas selects only cards).
@@ -2045,6 +2054,58 @@ class Board {
     };
   }
 
+  autoSnapFollow(handlers) {
+    if (!handlers || typeof handlers.move !== 'function') return handlers;
+    const canvas = this.canvas;
+    const call = (fn, args) => (typeof fn === 'function' ? fn(...args) : undefined);
+    const snapSelected = (save) => {
+      if (this.importing) return;
+      const moved = Array.from(canvas.selection).filter((n) => n && n.nodeEl);
+      if (!moved.length) return;
+      const count = this.snapEdgesFor(moved);
+      if (save && count > 0) canvas.requestSave();
+    };
+    return {
+      ...handlers,
+      move: (...args) => {
+        const res = call(handlers.move, args);
+        snapSelected(false);
+        return res;
+      },
+      end: (...args) => {
+        const res = call(handlers.end, args);
+        snapSelected(true);
+        return res;
+      },
+    };
+  }
+
+  snapEdgesFor(nodes = null) {
+    if (this.importing || !this.plugin.settings.autoSnapArrows) return 0;
+    return FORK_FEATURES.autoSnap.snapConnectedEdges(this.canvas, nodes, {
+      enabled: this.plugin.settings.autoSnapArrows,
+    });
+  }
+
+  toggleEdgeSidesLock(edges) {
+    if (!edges || !edges.length) return;
+    const allLocked = edges.every((e) => FORK_FEATURES.autoSnap.isEdgeSidesLocked(e));
+    const nextLocked = !allLocked;
+    this.canvas.pushHistory(this.canvas.getData());
+    for (const edge of edges) {
+      if (typeof edge.getData === 'function' && typeof edge.setData === 'function') {
+        edge.setData(FORK_FEATURES.autoSnap.setEdgeSidesLockedData(edge.getData(), nextLocked));
+      } else {
+        edge.unknownData = FORK_FEATURES.autoSnap.setEdgeSidesLockedData(edge.unknownData, nextLocked);
+      }
+      if (!nextLocked) FORK_FEATURES.autoSnap.snapEdgeSides(edge, { enabled: this.plugin.settings.autoSnapArrows });
+      this.canvas.markMoved(edge);
+      this.canvas.markDirty(edge);
+    }
+    this.canvas.requestSave();
+    this.renderPopup(true);
+  }
+
   // ---------- layers and duplicates
 
   // Canvas draws cards in zIndex order and saves them in that order, so the file keeps the layers.
@@ -2237,6 +2298,11 @@ class Board {
     if (!canvas.readonly && nodes.length) add('gb-edit', t('menu.duplicate'), 'lucide-files', `${MOD_LABEL}+D`, () => this.duplicateSelection());
     const bent = Array.from(canvas.selection).filter((x) => isEdgeItem(x) && waypointsOf(x));
     if (!canvas.readonly && bent.length) add('gb-edit', t('menu.removeBends'), pickIcon(['spline', 'route', 'waypoints']), '', () => this.removeBends(bent));
+    const selectedEdges = Array.from(canvas.selection).filter((x) => isEdgeItem(x));
+    if (!canvas.readonly && selectedEdges.length) {
+      const allLocked = selectedEdges.every((e) => FORK_FEATURES.autoSnap.isEdgeSidesLocked(e));
+      add('gb-edit', t(allLocked ? 'menu.unlockSides' : 'menu.lockSides'), allLocked ? 'unlock' : 'lock', '', () => this.toggleEdgeSidesLock(selectedEdges));
+    }
     this.addHiddenPopupActions(menu, add);
     // Other plugins may still add items: order the sections and label the hotkeys when the menu opens.
     const sort = menu.sort;
@@ -2696,6 +2762,17 @@ class Board {
     } });
   }
 
+  pop_edgeLock(st) {
+    const edges = st.items.filter((x) => isEdgeItem(x));
+    const allLocked = edges.length > 0 && edges.every((e) => FORK_FEATURES.autoSnap.isEdgeSidesLocked(e));
+    this.popButton('edgeLock', {
+      icon: allLocked ? 'lock' : 'unlock',
+      label: t(allLocked ? 'popup.edgeUnlock' : 'popup.edgeLock'),
+      active: allLocked,
+      onClick: () => this.toggleEdgeSidesLock(edges),
+    });
+  }
+
   pop_filter(st) {
     const b = this.popButton('filter', { label: t('popup.filter'), chevron: true, dropdown: (panel) => {
       const list = this.popGroup(panel, '', 'gb-p-list');
@@ -2827,6 +2904,15 @@ class SettingsTab extends obsidian.PluginSettingTab {
           await this.plugin.changeLanguage(value);
           this.display();
         }));
+    new obsidian.Setting(this.containerEl)
+      .setName(t('settings.autoSnap'))
+      .setDesc(t('settings.autoSnapDesc'))
+      .addToggle((tg) => tg
+        .setValue(Boolean(this.plugin.settings.autoSnapArrows))
+        .onChange(async (value) => {
+          this.plugin.settings.autoSnapArrows = value;
+          await this.plugin.saveSettings();
+        }));
   }
 }
 
@@ -2865,7 +2951,13 @@ class CultCanvasPlugin extends obsidian.Plugin {
     });
     on('advanced-canvas:edge-created', (canvas, edge) => {
       const b = board(canvas);
-      if (b && !b.importing) b.applyDefaultEdgeStyle(edge);
+      if (b && !b.importing) {
+        b.applyDefaultEdgeStyle(edge);
+        if (this.settings.autoSnapArrows && FORK_FEATURES.autoSnap.snapEdgeSides(edge, { enabled: true })) {
+          canvas.markMoved(edge);
+          canvas.markDirty(edge);
+        }
+      }
     });
     on('canvas:node-menu', (menu, node) => { const b = node && board(node.canvas); if (b) b.decorateMenu(menu, 'node'); });
     on('canvas:edge-menu', (menu, edge) => { const b = edge && board(edge.canvas); if (b) b.decorateMenu(menu, 'edge'); });
@@ -2875,8 +2967,16 @@ class CultCanvasPlugin extends obsidian.Plugin {
     // so the text looks the same while editing as after it (the rest is in styles.css).
     on('advanced-canvas:node-editing-state-changed', (canvas, node, editing) => { if (editing && this.boards.has(canvas)) void this.styleEditor(node); });
     on('advanced-canvas:node-removed', (canvas) => this.dirtyBoard(canvas));
-    on('advanced-canvas:node-moved', (canvas) => this.dirtyBoard(canvas));
-    on('advanced-canvas:node-resized', (canvas) => this.dirtyBoard(canvas));
+    on('advanced-canvas:node-moved', (canvas, node) => {
+      const b = board(canvas);
+      if (b && !b.importing) b.snapEdgesFor(node ? [node] : null);
+      this.dirtyBoard(canvas);
+    });
+    on('advanced-canvas:node-resized', (canvas, node) => {
+      const b = board(canvas);
+      if (b && !b.importing) b.snapEdgesFor(node ? [node] : null);
+      this.dirtyBoard(canvas);
+    });
     on('advanced-canvas:viewport-changed:after', (canvas) => this.dirtyBoard(canvas));
     on('advanced-canvas:data-loaded:after', (canvas) => { const b = this.boards.get(canvas); if (b) { b.decorateAll(); b.requestRender(); } });
     on('advanced-canvas:canvas-changed', () => this.attachAll());
