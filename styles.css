@@ -764,3 +764,73 @@ body.canvas-node-iframe-body[data-gb-kind="sticky"] {
 .menu.gb-menu .menu-item.is-warning.selected { background: rgba(255, 255, 255, 0.08); }
 .menu.gb-menu .menu-item.is-warning .menu-item-icon { color: inherit; }
 .menu.gb-menu .menu-separator { margin: 5px 4px; border-top: 1px solid #42454D; height: 0; }
+
+/* Cult Canvas Fork: unlinked dashed arrows, Alt preview badge, and frontmatter sync toast */
+.canvas-wrapper.gb-board .canvas-edges g.gb-edge-unlinked path.canvas-display-path,
+.canvas-wrapper.gb-board.gb-connecting-unlinked .canvas-edges g:last-child path.canvas-display-path {
+  stroke-dasharray: 8 6;
+  stroke-linecap: round;
+}
+
+.canvas-wrapper.gb-board .gb-tool.gb-unlinked-mode {
+  color: var(--gb-red);
+  background: rgba(255, 90, 61, 0.14);
+}
+
+.canvas-wrapper.gb-board .gb-unlinked-badge {
+  position: absolute;
+  z-index: 60;
+  pointer-events: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 9px;
+  border-radius: 999px;
+  background: var(--gb-card);
+  border: 1px dashed var(--gb-red);
+  color: var(--gb-ink);
+  font-size: 12px;
+  line-height: 1.2;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35);
+  opacity: 0;
+  transform: translateY(4px) scale(0.95);
+  transition: opacity 120ms ease, transform 120ms ease;
+}
+
+.canvas-wrapper.gb-board .gb-unlinked-badge.gb-visible {
+  opacity: 1;
+  transform: translateY(0) scale(1);
+}
+
+.canvas-wrapper.gb-board .gb-unlinked-badge-icon {
+  display: inline-flex;
+  color: var(--gb-red);
+}
+
+.canvas-wrapper.gb-board .gb-unlinked-badge-icon svg {
+  width: 13px;
+  height: 13px;
+}
+
+.canvas-wrapper.gb-board .gb-link-toast {
+  position: absolute;
+  left: 50%;
+  bottom: 18px;
+  z-index: 55;
+  pointer-events: none;
+  padding: 6px 13px;
+  border-radius: 999px;
+  background: var(--gb-card);
+  border: 1px solid var(--gb-line);
+  color: var(--gb-ink);
+  font-size: 12px;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
+  opacity: 0;
+  transform: translate(-50%, 8px);
+  transition: opacity 180ms ease, transform 180ms ease;
+}
+
+.canvas-wrapper.gb-board .gb-link-toast.gb-visible {
+  opacity: 1;
+  transform: translate(-50%, 0);
+}

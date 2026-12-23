@@ -92,7 +92,7 @@ const POPUP_CONTROLS = {
   sticky: ['type', 'fill', '|', ...TEXT_CONTROLS],
   text: ['type', '|', ...TEXT_CONTROLS, 'fill'],
   stroke: ['inkColor', 'inkWidth'],
-  edge: ['edgeColor', 'edgeLine', 'edgeEnds', '|', 'edgeLock'],
+  edge: ['edgeColor', 'edgeLine', 'edgeEnds', '|', 'edgeLink', 'edgeLock'],
   frame: ['fill', 'border'],
   image: ['border'],
   note: ['border', '|', 'size'],
@@ -148,7 +148,7 @@ const MOD_LABEL = IS_MAC ? '⌘' : 'Ctrl';
 // styleDefaults: element kind -> its last applied style (see styleKindOf and styleSnapshot)
 // language: interface language, a key of STRINGS
 // markerColor: a MARKER_COLORS id or a colour of one's own '#RRGGBB'; markerRecentColors: the own colours, newest first
-const DEFAULT_SETTINGS = { language: 'ru', markerColor: 'red', markerRecentColors: [], markerWidth: MARKER_WIDTH.def, shape: 'rect', minimap: true, gridDefaultApplied: false, autoSnapArrows: true, styleDefaults: {} };
+const DEFAULT_SETTINGS = { language: 'ru', markerColor: 'red', markerRecentColors: [], markerWidth: MARKER_WIDTH.def, shape: 'rect', minimap: true, gridDefaultApplied: false, autoSnapArrows: true, autoLinkNotes: true, linksProperty: '\u0441\u0432\u044f\u0437\u0438', styleDefaults: {} };
 
 // ---------------------------------------------------------------- interface text
 
@@ -195,6 +195,14 @@ const STRINGS = {
     'settings.autoSnap': 'Auto-snap arrows', 'settings.autoSnapDesc': 'Automatically attach arrows to the closest side when cards move or resize.',
     'menu.lockSides': 'Lock arrow sides', 'menu.unlockSides': 'Unlock arrow sides (auto-snap)',
     'popup.edgeLock': 'Lock arrow sides', 'popup.edgeUnlock': 'Auto-snap arrow sides',
+    'settings.autoLink': 'Auto-link notes in frontmatter', 'settings.autoLinkDesc': 'Automatically add bidirectional wikilinks to the frontmatter property when arrows connect two Markdown notes.',
+    'settings.linksProp': 'Links property name', 'settings.linksPropDesc': 'YAML frontmatter list property used for bidirectional note links.',
+    'toolbar.autoLinkOn': 'Auto-links: on (hold Alt to skip)', 'toolbar.autoLinkOff': 'Auto-links: off (dashed arrows)',
+    'badge.unlinked': 'No link',
+    'menu.linkEdge': 'Link in links property', 'menu.unlinkEdge': 'Unlink from links property',
+    'popup.edgeLink': 'Link notes in frontmatter', 'popup.edgeUnlink': 'Unlink notes from frontmatter',
+    'notice.linked': 'Linked: {a} <-> {b}', 'notice.unlinked': 'Unlinked: {a} / {b}',
+    'command.autoLink': 'Toggle auto-links for new arrows',
   },
   ru: {
     'color.red': 'Красный', 'color.white': 'Белый', 'color.yellow': 'Жёлтый', 'color.blue': 'Синий', 'color.green': 'Зелёный',
@@ -237,6 +245,14 @@ const STRINGS = {
     'settings.autoSnap': 'Авто-привязка стрелок', 'settings.autoSnapDesc': 'Автоматически перецеплять стрелки к ближайшей стороне карточки при перемещении и ресайзе.',
     'menu.lockSides': 'Зафиксировать стороны стрелки', 'menu.unlockSides': 'Авто-привязка сторон', 
     'popup.edgeLock': 'Зафиксировать стороны', 'popup.edgeUnlock': 'Авто-привязка сторон',
+    'settings.autoLink': 'Авто-связи в свойстве «связи»', 'settings.autoLinkDesc': 'Автоматически добавлять двусторонние [[ссылки]] в YAML-свойство при соединении двух .md-заметок стрелкой.',
+    'settings.linksProp': 'Имя свойства связей', 'settings.linksPropDesc': 'YAML-свойство списка, куда записываются двусторонние ссылки между заметками.',
+    'toolbar.autoLinkOn': 'Авто-связи: вкл (Alt - без связи)', 'toolbar.autoLinkOff': 'Авто-связи: выкл (пунктир)',
+    'badge.unlinked': 'Без связи',
+    'menu.linkEdge': 'Привязать в «связи»', 'menu.unlinkEdge': 'Отвязать от «связи»',
+    'popup.edgeLink': 'Привязать в «связи»', 'popup.edgeUnlink': 'Отвязать от «связи»',
+    'notice.linked': 'Связи: {a} <-> {b}', 'notice.unlinked': 'Связь убрана: {a} / {b}',
+    'command.autoLink': 'Авто-связи в «связи»: вкл/выкл',
   },
 };
 // The names the language list shows, each in its own language.
@@ -1184,6 +1200,11 @@ class Board {
     this.toolButtons = {};
     this.restorers = [];
     this.importing = 0;
+    this.connectingArrow = false;
+    this.altConnecting = false;
+    this.lastPointerClient = null;
+    this.pendingUnlinkedEdge = false;
+    this.linkToastTimer = null;
     this.styleSnaps = new Map();
     this.lastSelection = new Set(this.canvas.selection); // to see which cards a selection change left
     this.bend = null; // a bend point being dragged
@@ -1233,6 +1254,54 @@ class Board {
       b.addEventListener('click', (e) => this.onToolButton(tool.id, b, e));
       this.toolButtons[tool.id] = b;
     }
+
+    this.toolbarEl.createDiv({ cls: 'gb-sep' });
+    this.autoLinkButton = this.toolbarEl.createDiv({ cls: 'gb-tool gb-autolink-toggle', attr: { 'data-tool': 'autolink' } });
+    this.autoLinkButton.addEventListener('click', () => this.plugin.toggleAutoLinkMode());
+
+    this.unlinkedBadgeEl = w.createDiv({ cls: 'gb-unlinked-badge' });
+    const badgeIcon = this.unlinkedBadgeEl.createSpan({ cls: 'gb-unlinked-badge-icon' });
+    obsidian.setIcon(badgeIcon, 'unlink');
+    this.unlinkedBadgeEl.createSpan({ cls: 'gb-unlinked-badge-text', text: t('badge.unlinked') });
+
+    this.linkToastEl = w.createDiv({ cls: 'gb-link-toast' });
+
+    const onConnDown = (e) => {
+      const target = e.target;
+      if (!target || typeof target.closest !== 'function') return;
+      if (target.closest('.canvas-node-connection-point, .canvas-edge-end, .gb-bend-end')) {
+        this.connectingArrow = true;
+        this.altConnecting = Boolean(e.altKey || this.plugin.altDown);
+        this.lastPointerClient = { x: e.clientX, y: e.clientY };
+        this.syncConnectingVisual();
+      }
+    };
+    const onConnMove = (e) => {
+      if (!this.connectingArrow && !w.hasClass('is-connecting')) return;
+      this.connectingArrow = true;
+      this.altConnecting = Boolean(e.altKey || this.plugin.altDown);
+      this.lastPointerClient = { x: e.clientX, y: e.clientY };
+      this.syncConnectingVisual();
+    };
+    const onConnEnd = (e) => {
+      if (!this.connectingArrow && !w.hasClass('is-connecting')) return;
+      if (e && typeof e.altKey === 'boolean') this.altConnecting = Boolean(e.altKey || this.plugin.altDown);
+      this.pendingUnlinkedEdge = this.isUnlinkedCreationActive();
+      this.connectingArrow = false;
+      this.altConnecting = false;
+      this.syncConnectingVisual();
+      window.setTimeout(() => { this.pendingUnlinkedEdge = false; }, 120);
+    };
+    w.addEventListener('pointerdown', onConnDown, true);
+    w.addEventListener('pointermove', onConnMove, true);
+    w.addEventListener('pointerup', onConnEnd, true);
+    w.addEventListener('pointercancel', onConnEnd, true);
+    this.restorers.push(() => {
+      w.removeEventListener('pointerdown', onConnDown, true);
+      w.removeEventListener('pointermove', onConnMove, true);
+      w.removeEventListener('pointerup', onConnEnd, true);
+      w.removeEventListener('pointercancel', onConnEnd, true);
+    });
 
     // Marker panel: line width slider on top, colours below (like the Holst marker panel).
     this.markerPanel = w.createDiv({ cls: 'gb-ui gb-panel gb-marker-panel' });
@@ -1350,7 +1419,8 @@ class Board {
     window.clearTimeout(this.styleTimer);
     for (const restore of this.restorers.splice(0)) restore();
     if (this.canvas.menu && this.canvas.menu.menuEl) this.clearPopup(this.canvas.menu.menuEl);
-    for (const el of [this.overlayEl, this.toolbarEl, this.markerPanel, this.shapePanel, this.navEl, this.acHintEl]) el && el.remove();
+    if (this.linkToastTimer) { window.clearTimeout(this.linkToastTimer); this.linkToastTimer = null; }
+    for (const el of [this.overlayEl, this.toolbarEl, this.markerPanel, this.shapePanel, this.navEl, this.acHintEl, this.unlinkedBadgeEl, this.linkToastEl]) el && el.remove();
     const w = this.canvas.wrapperEl;
     w.removeClass('gb-board', 'gb-space');
     delete w.dataset.gbTool;
@@ -1402,6 +1472,7 @@ class Board {
     this.minimapEl.toggleClass('is-hidden', !this.settings.minimap);
     this.minimapButton.toggleClass('is-active', !!this.settings.minimap);
     this.syncGridButton();
+    this.syncAutoLinkButton();
     this.requestRender();
   }
 
@@ -1822,6 +1893,15 @@ class Board {
       board.importing++;
       try { return original.apply(this, args); } finally { board.importing--; board.afterImport(); }
     });
+    if (typeof this.canvas.removeEdge === 'function') {
+      this.patch(this.canvas, 'removeEdge', (original, board) => function (edge, ...args) {
+        const res = original.call(this, edge, ...args);
+        if (edge && !board.importing) {
+          void board.syncEdgeRemovedLinks(edge);
+        }
+        return res;
+      });
+    }
     // The card menu colours cards with setColor and then saves: that is where a colour change shows up.
     this.patch(this.canvas, 'requestSave', (original, board) => function (...args) {
       const r = original.apply(this, args);
@@ -2106,6 +2186,110 @@ class Board {
     this.renderPopup(true);
   }
 
+  syncAutoLinkButton() {
+    if (!this.autoLinkButton) return;
+    const on = Boolean(this.plugin.settings.autoLinkNotes);
+    this.autoLinkButton.empty();
+    obsidian.setIcon(this.autoLinkButton, on ? 'link' : 'unlink');
+    this.autoLinkButton.toggleClass('is-active', on);
+    this.autoLinkButton.toggleClass('gb-unlinked-mode', !on);
+    this.setTooltip(this.autoLinkButton, t(on ? 'toolbar.autoLinkOn' : 'toolbar.autoLinkOff'));
+  }
+
+  isUnlinkedCreationActive() {
+    return !this.plugin.settings.autoLinkNotes || Boolean(this.altConnecting || this.plugin.altDown);
+  }
+
+  consumeUnlinkedCreationFlag() {
+    const flag = Boolean(this.pendingUnlinkedEdge || this.isUnlinkedCreationActive());
+    this.pendingUnlinkedEdge = false;
+    return flag;
+  }
+
+  syncConnectingVisual() {
+    const w = this.canvas && this.canvas.wrapperEl;
+    if (!w) return;
+    const active = (this.connectingArrow || w.hasClass('is-connecting')) && this.isUnlinkedCreationActive();
+    w.toggleClass('gb-connecting-unlinked', active);
+    if (!this.unlinkedBadgeEl) return;
+    this.unlinkedBadgeEl.toggleClass('gb-visible', active);
+    if (active && this.lastPointerClient) {
+      const rect = w.getBoundingClientRect();
+      this.unlinkedBadgeEl.style.left = `${Math.round(this.lastPointerClient.x - rect.left + 16)}px`;
+      this.unlinkedBadgeEl.style.top = `${Math.round(this.lastPointerClient.y - rect.top - 18)}px`;
+    }
+  }
+
+  showLinkToast(text) {
+    if (!this.linkToastEl || !text) return;
+    this.linkToastEl.setText(text);
+    this.linkToastEl.addClass('gb-visible');
+    if (this.linkToastTimer) window.clearTimeout(this.linkToastTimer);
+    this.linkToastTimer = window.setTimeout(() => {
+      if (this.linkToastEl) this.linkToastEl.removeClass('gb-visible');
+      this.linkToastTimer = null;
+    }, 2200);
+  }
+
+  async syncEdgeCreatedLinks(edge, forceUnlinked = false) {
+    try {
+      const propName = this.plugin.settings.linksProperty || FORK_FEATURES.frontmatterLinks.DEFAULT_LINKS_PROPERTY;
+      if (forceUnlinked) {
+        if (typeof edge.getData === 'function' && typeof edge.setData === 'function') {
+          edge.setData(FORK_FEATURES.frontmatterLinks.setEdgeUnlinkedData(edge.getData(), true));
+        } else {
+          edge.unknownData = FORK_FEATURES.frontmatterLinks.setEdgeUnlinkedData(edge.unknownData, true);
+        }
+        this.plugin.decorateEdge(edge);
+        this.canvas.markDirty(edge);
+        this.canvas.requestSave();
+        return;
+      }
+      const res = await FORK_FEATURES.frontmatterLinks.handleEdgeCreatedLink(this.plugin.app, edge, {
+        unlinked: false,
+        propName,
+      });
+      if (res && res.synced && res.pair) {
+        this.showLinkToast(t('notice.linked', { a: res.pair.fromFile.basename, b: res.pair.toFile.basename }));
+      }
+    } catch (err) {
+      console.error('Cult Canvas Fork: failed to sync frontmatter links on create', err);
+    }
+  }
+
+  async syncEdgeRemovedLinks(edge) {
+    try {
+      const propName = this.plugin.settings.linksProperty || FORK_FEATURES.frontmatterLinks.DEFAULT_LINKS_PROPERTY;
+      const res = await FORK_FEATURES.frontmatterLinks.handleEdgeRemovedLink(this.plugin.app, this.canvas, edge, propName);
+      if (res && res.removed && res.pair) {
+        this.showLinkToast(t('notice.unlinked', { a: res.pair.fromFile.basename, b: res.pair.toFile.basename }));
+      }
+    } catch (err) {
+      console.error('Cult Canvas Fork: failed to sync frontmatter links on remove', err);
+    }
+  }
+
+  async toggleEdgesLink(edges) {
+    if (!edges || !edges.length) return;
+    const propName = this.plugin.settings.linksProperty || FORK_FEATURES.frontmatterLinks.DEFAULT_LINKS_PROPERTY;
+    this.canvas.pushHistory(this.canvas.getData());
+    let lastNotice = '';
+    for (const edge of edges) {
+      const res = await FORK_FEATURES.frontmatterLinks.toggleEdgeLinkState(this.plugin.app, this.canvas, edge, propName);
+      this.plugin.decorateEdge(edge);
+      this.canvas.markDirty(edge);
+      if (res && res.synced && res.pair) {
+        lastNotice = t(res.unlinked ? 'notice.unlinked' : 'notice.linked', {
+          a: res.pair.fromFile.basename,
+          b: res.pair.toFile.basename,
+        });
+      }
+    }
+    this.canvas.requestSave();
+    this.renderPopup(true);
+    if (lastNotice) this.showLinkToast(lastNotice);
+  }
+
   // ---------- layers and duplicates
 
   // Canvas draws cards in zIndex order and saves them in that order, so the file keeps the layers.
@@ -2302,6 +2486,8 @@ class Board {
     if (!canvas.readonly && selectedEdges.length) {
       const allLocked = selectedEdges.every((e) => FORK_FEATURES.autoSnap.isEdgeSidesLocked(e));
       add('gb-edit', t(allLocked ? 'menu.unlockSides' : 'menu.lockSides'), allLocked ? 'unlock' : 'lock', '', () => this.toggleEdgeSidesLock(selectedEdges));
+      const allUnlinked = selectedEdges.every((e) => FORK_FEATURES.frontmatterLinks.isUnlinkedEdge(e));
+      add('gb-edit', t(allUnlinked ? 'menu.linkEdge' : 'menu.unlinkEdge'), allUnlinked ? 'link' : 'unlink', '', () => { void this.toggleEdgesLink(selectedEdges); });
     }
     this.addHiddenPopupActions(menu, add);
     // Other plugins may still add items: order the sections and label the hotkeys when the menu opens.
@@ -2762,6 +2948,17 @@ class Board {
     } });
   }
 
+  pop_edgeLink(st) {
+    const edges = st.items.filter((x) => isEdgeItem(x));
+    const allUnlinked = edges.length > 0 && edges.every((e) => FORK_FEATURES.frontmatterLinks.isUnlinkedEdge(e));
+    this.popButton('edgeLink', {
+      icon: allUnlinked ? 'unlink' : 'link',
+      label: t(allUnlinked ? 'popup.edgeLink' : 'popup.edgeUnlink'),
+      active: allUnlinked,
+      onClick: () => { void this.toggleEdgesLink(edges); },
+    });
+  }
+
   pop_edgeLock(st) {
     const edges = st.items.filter((x) => isEdgeItem(x));
     const allLocked = edges.length > 0 && edges.every((e) => FORK_FEATURES.autoSnap.isEdgeSidesLocked(e));
@@ -2913,6 +3110,27 @@ class SettingsTab extends obsidian.PluginSettingTab {
           this.plugin.settings.autoSnapArrows = value;
           await this.plugin.saveSettings();
         }));
+    new obsidian.Setting(this.containerEl)
+      .setName(t('settings.autoLink'))
+      .setDesc(t('settings.autoLinkDesc'))
+      .addToggle((tg) => tg
+        .setValue(Boolean(this.plugin.settings.autoLinkNotes))
+        .onChange(async (value) => {
+          this.plugin.settings.autoLinkNotes = value;
+          await this.plugin.saveSettings();
+          this.plugin.forEachBoard((b) => b.syncAutoLinkButton());
+        }));
+    new obsidian.Setting(this.containerEl)
+      .setName(t('settings.linksProp'))
+      .setDesc(t('settings.linksPropDesc'))
+      .addText((tx) => tx
+        .setPlaceholder(FORK_FEATURES.frontmatterLinks.DEFAULT_LINKS_PROPERTY)
+        .setValue(this.plugin.settings.linksProperty || FORK_FEATURES.frontmatterLinks.DEFAULT_LINKS_PROPERTY)
+        .onChange(async (value) => {
+          const clean = value.trim();
+          this.plugin.settings.linksProperty = clean || FORK_FEATURES.frontmatterLinks.DEFAULT_LINKS_PROPERTY;
+          await this.plugin.saveSettings();
+        }));
   }
 }
 
@@ -2952,11 +3170,13 @@ class CultCanvasPlugin extends obsidian.Plugin {
     on('advanced-canvas:edge-created', (canvas, edge) => {
       const b = board(canvas);
       if (b && !b.importing) {
+        const unlinked = b.consumeUnlinkedCreationFlag();
         b.applyDefaultEdgeStyle(edge);
         if (this.settings.autoSnapArrows && FORK_FEATURES.autoSnap.snapEdgeSides(edge, { enabled: true })) {
           canvas.markMoved(edge);
           canvas.markDirty(edge);
         }
+        void b.syncEdgeCreatedLinks(edge, unlinked);
       }
     });
     on('canvas:node-menu', (menu, node) => { const b = node && board(node.canvas); if (b) b.decorateMenu(menu, 'node'); });
@@ -2995,8 +3215,11 @@ class CultCanvasPlugin extends obsidian.Plugin {
     on('active-leaf-change', () => this.attachAll());
 
     this.registerDomEvent(window, 'keydown', (e) => this.onKeyDown(e), true);
-    this.registerDomEvent(window, 'keyup', (e) => { if (e.code === 'Space') this.setSpace(false); }, true);
-    this.registerDomEvent(window, 'blur', () => this.setSpace(false));
+    this.registerDomEvent(window, 'keyup', (e) => {
+      if (e.code === 'Space') this.setSpace(false);
+      if (e.key === 'Alt' || !e.altKey) this.setAlt(false);
+    }, true);
+    this.registerDomEvent(window, 'blur', () => { this.setSpace(false); this.setAlt(false); });
 
     this.registerCommands();
 
@@ -3044,6 +3267,16 @@ class CultCanvasPlugin extends obsidian.Plugin {
         const b = this.activeBoard();
         if (!b) return false;
         if (!checking) this.setGridSnap(!b.gridSnap);
+        return true;
+      },
+    });
+    this.addCommand({
+      id: 'toggle-auto-links',
+      name: t('command.autoLink'),
+      checkCallback: (checking) => {
+        const b = this.activeBoard();
+        if (!b) return false;
+        if (!checking) void this.toggleAutoLinkMode();
         return true;
       },
     });
@@ -3172,6 +3405,7 @@ class CultCanvasPlugin extends obsidian.Plugin {
     const w = ((edge.unknownData || {}).styleAttributes || {}).gbWidth;
     if (Number.isFinite(w)) el.style.setProperty('--gb-edge-width', `${clampEdgeWidth(w)}px`);
     else el.style.removeProperty('--gb-edge-width');
+    el.toggleClass('gb-edge-unlinked', FORK_FEATURES.frontmatterLinks.isUnlinkedEdge(edge));
   }
 
   // Advanced Canvas redraws an arrow with a pathfinding method after updatePath, over the route: draw it again.
@@ -3388,7 +3622,20 @@ class CultCanvasPlugin extends obsidian.Plugin {
 
   setSpace(down) { for (const b of this.boards.values()) b.canvas.wrapperEl.toggleClass('gb-space', down); }
 
+  setAlt(down) {
+    if (this.altDown === down) return;
+    this.altDown = down;
+    for (const b of this.boards.values()) b.syncConnectingVisual();
+  }
+
+  async toggleAutoLinkMode() {
+    this.settings.autoLinkNotes = !this.settings.autoLinkNotes;
+    await this.saveSettings();
+    this.forEachBoard((b) => { b.syncAutoLinkButton(); b.syncConnectingVisual(); });
+  }
+
   onKeyDown(e) {
+    if (e.key === 'Alt' || e.altKey) this.setAlt(true);
     if (e.code === 'Space' && !isEditableTarget(e.target)) this.setSpace(true);
     const b = this.activeBoard();
     if (!b || isEditableTarget(e.target) || isEditableTarget(activeDocument.activeElement)) return;
