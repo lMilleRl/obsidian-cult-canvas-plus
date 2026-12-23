@@ -898,3 +898,66 @@ body.canvas-node-iframe-body[data-gb-kind="sticky"] {
   color: var(--gb-soft);
   line-height: 1.3;
 }
+
+/* Cult Canvas Fork: mobile touch ergonomics (isDesktopOnly: false) */
+.canvas-wrapper.gb-board .gb-overlay,
+.canvas-wrapper.gb-board .gb-minimap,
+.canvas-wrapper.gb-board .gb-bend-layer {
+  touch-action: none;
+}
+
+.is-mobile .canvas-wrapper.gb-board .gb-toolbar {
+  top: auto;
+  bottom: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  flex-direction: row;
+  align-items: center;
+  max-width: calc(100% - 20px);
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding: 5px 6px;
+  gap: 4px;
+  border-radius: 14px;
+  -webkit-overflow-scrolling: touch;
+}
+
+.is-mobile .canvas-wrapper.gb-board .gb-toolbar .gb-sep {
+  width: 1px;
+  height: 24px;
+  margin: 0 3px;
+  flex: 0 0 auto;
+}
+
+.is-mobile .canvas-wrapper.gb-board .gb-tool {
+  min-width: 42px;
+  min-height: 42px;
+  width: 42px;
+  height: 42px;
+  flex: 0 0 auto;
+  border-radius: 10px;
+}
+
+.is-mobile .canvas-wrapper.gb-board .gb-panel {
+  left: 50%;
+  top: auto;
+  bottom: 72px;
+  transform: translateX(-50%);
+  max-width: calc(100% - 24px);
+  max-height: 55%;
+  overflow-y: auto;
+}
+
+.is-mobile .canvas-wrapper.gb-board .gb-nav {
+  bottom: 74px;
+  right: 10px;
+}
+
+.is-mobile .canvas-wrapper.gb-board .gb-link-toast {
+  bottom: 74px;
+}
+
+.is-mobile .canvas-wrapper.gb-board .gb-preset-item {
+  min-height: 44px;
+  padding: 10px 12px;
+}

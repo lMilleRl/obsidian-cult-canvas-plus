@@ -561,7 +561,7 @@ test('manifest follows the Obsidian rules', () => {
   assert.ok(/^[\x20-\x7E]+$/.test(m.name) && !/obsidian|plugin/i.test(m.name), 'name');
   assert.ok(/^\d+\.\d+\.\d+$/.test(m.version) && versions[m.version] === m.minAppVersion, 'version');
   assert.ok(m.description.length <= 250 && m.description.endsWith('.') && !/obsidian|this plugin/i.test(m.description), 'description');
-  assert.strictEqual(m.isDesktopOnly, true, 'electron clipboard: desktop only');
+  assert.strictEqual(m.isDesktopOnly, false, 'mobile supported');
 });
 
 // The plugin directory recommends attested release files: the workflow attests and publishes the same three.

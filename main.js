@@ -2264,12 +2264,27 @@ class Board {
     this.setTooltip(this.gridButton, on ? t('nav.gridOn') : t('nav.gridOff'));
   }
 
+  isMobileLayout() {
+    if (obsidian.Platform && obsidian.Platform.isMobile) return true;
+    const w = this.canvas && this.canvas.wrapperEl;
+    if (!w) return false;
+    return Boolean(w.closest('.is-mobile') || w.getBoundingClientRect().width < 680);
+  }
+
   placePanel(panel, button, open) {
     panel.toggleClass('is-open', open);
     if (!open) return;
+    if (this.isMobileLayout()) {
+      panel.style.top = '';
+      return;
+    }
     const wr = this.canvas.wrapperEl.getBoundingClientRect();
     const br = button.getBoundingClientRect();
-    panel.style.top = `${Math.round(br.top - wr.top + br.height / 2)}px`;
+    const ph = panel.offsetHeight || 160;
+    const rawTop = br.top - wr.top + br.height / 2;
+    const minTop = Math.round(ph / 2 + 12);
+    const maxTop = Math.max(minTop, Math.round(wr.height - ph / 2 - 12));
+    panel.style.top = `${Math.round(Math.min(maxTop, Math.max(minTop, rawTop)))}px`;
   }
 
   syncRecentColors() {
@@ -3146,10 +3161,18 @@ class Board {
 
   copySelection() {
     // Core Canvas copies only while its wrapper has focus, and a menu click or the "..." button takes it away.
-    this.canvas.wrapperEl.focus();
-    const win = this.canvas.wrapperEl.win || (typeof activeWindow !== 'undefined' ? activeWindow : window);
-    const remote = win.electron && win.electron.remote;
-    if (remote) remote.getCurrentWebContents().copy(); // what the core Copy item does
+    try {
+      this.canvas.wrapperEl.focus();
+      const win = this.canvas.wrapperEl.win || (typeof activeWindow !== 'undefined' ? activeWindow : window);
+      const remote = win && win.electron && win.electron.remote;
+      if (remote && typeof remote.getCurrentWebContents === 'function') {
+        remote.getCurrentWebContents().copy();
+      } else if (win && win.document && typeof win.document.execCommand === 'function') {
+        win.document.execCommand('copy');
+      }
+    } catch (_err) {
+      // Safe no-op on mobile platforms without Electron clipboard
+    }
   }
 
   // ---------- last style memory
