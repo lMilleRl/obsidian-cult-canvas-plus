@@ -1354,7 +1354,7 @@ class Board {
     this.presetPanel = w.createDiv({ cls: 'gb-ui gb-panel gb-preset-panel' });
     this.presetPanel.createDiv({ cls: 'gb-panel-head' }).createSpan({ text: t('preset.panelTitle') });
     for (const preset of FORK_FEATURES.presets.PRESET_LIST) {
-      const item = this.presetPanel.createDiv({ cls: 'gb-preset-item' });
+      const item = this.presetPanel.createDiv({ cls: 'gb-preset-item', attr: { 'data-preset': preset.id } });
       const iconWrap = item.createDiv({ cls: 'gb-preset-icon' });
       obsidian.setIcon(iconWrap, pickIcon([preset.icon.toLowerCase(), preset.fallbackIcon || 'layout-grid', 'shapes']));
       const body = item.createDiv({ cls: 'gb-preset-body' });

@@ -765,36 +765,86 @@ body.canvas-node-iframe-body[data-gb-kind="sticky"] {
 .menu.gb-menu .menu-item.is-warning .menu-item-icon { color: inherit; }
 .menu.gb-menu .menu-separator { margin: 5px 4px; border-top: 1px solid #42454D; height: 0; }
 
-/* Cult Canvas Fork: unlinked dashed arrows, Alt preview badge, and frontmatter sync toast */
-.canvas-wrapper.gb-board .canvas-edges g.gb-edge-unlinked path.canvas-display-path,
-.canvas-wrapper.gb-board.gb-connecting-unlinked .canvas-edges g:last-child path.canvas-display-path {
-  stroke-dasharray: 8 6;
-  stroke-linecap: round;
+/* Cult Canvas Fork: juicy visuals, light/dark themes, animations, and mobile drawer */
+@keyframes gb-dash-flow {
+  from { stroke-dashoffset: 28; }
+  to { stroke-dashoffset: 0; }
+}
+
+.canvas-wrapper.gb-board {
+  --gb-fork-surface: rgba(48, 51, 58, 0.94);
+  --gb-fork-border: rgba(255, 255, 255, 0.1);
+  --gb-fork-shadow: 0 10px 28px rgba(0, 0, 0, 0.38);
+  --gb-fork-purple: #B993FF;
+  --gb-fork-amber: #FFB03A;
+}
+
+body.theme-light .canvas-wrapper.gb-board {
+  --gb-fork-surface: rgba(255, 255, 255, 0.95);
+  --gb-fork-border: rgba(31, 33, 38, 0.14);
+  --gb-fork-shadow: 0 10px 26px rgba(15, 23, 42, 0.14);
+}
+
+/* Tactile toolbar micro-interactions */
+.canvas-wrapper.gb-board .gb-tool {
+  transition: background 140ms ease, color 140ms ease, transform 110ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 140ms ease;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.canvas-wrapper.gb-board .gb-tool:active {
+  transform: scale(0.92);
+}
+
+.canvas-wrapper.gb-board .gb-tool.gb-autolink-toggle.is-active {
+  color: var(--gb-green);
+  background: rgba(124, 232, 166, 0.14);
+  box-shadow: inset 0 0 0 1px rgba(124, 232, 166, 0.32);
 }
 
 .canvas-wrapper.gb-board .gb-tool.gb-unlinked-mode {
   color: var(--gb-red);
-  background: rgba(255, 90, 61, 0.14);
+  background: rgba(255, 90, 61, 0.15);
+  box-shadow: inset 0 0 0 1px rgba(255, 90, 61, 0.38);
 }
 
+/* Crisp dashed unlinked arrows + animated marching-ants preview while dragging with Alt */
+.canvas-wrapper.gb-board .canvas-edges g.gb-edge-unlinked path.canvas-display-path {
+  stroke-dasharray: 8 6;
+  stroke-linecap: round;
+  opacity: 0.88;
+}
+
+.canvas-wrapper.gb-board.gb-connecting-unlinked .canvas-edges g:last-child path.canvas-display-path {
+  stroke-dasharray: 8 6;
+  stroke-linecap: round;
+  animation: gb-dash-flow 700ms linear infinite;
+}
+
+/* Floating broken-chain badge while holding Alt */
 .canvas-wrapper.gb-board .gb-unlinked-badge {
   position: absolute;
   z-index: 60;
   pointer-events: none;
   display: inline-flex;
   align-items: center;
-  gap: 5px;
-  padding: 4px 9px;
+  gap: 6px;
+  padding: 5px 11px;
   border-radius: 999px;
-  background: var(--gb-card);
+  background: var(--gb-fork-surface);
+  backdrop-filter: blur(8px);
   border: 1px dashed var(--gb-red);
   color: var(--gb-ink);
   font-size: 12px;
+  font-weight: 500;
   line-height: 1.2;
-  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35);
+  box-shadow: var(--gb-fork-shadow);
   opacity: 0;
-  transform: translateY(4px) scale(0.95);
-  transition: opacity 120ms ease, transform 120ms ease;
+  transform: translateY(5px) scale(0.92);
+  transition: opacity 130ms ease, transform 150ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+body.theme-light .canvas-wrapper.gb-board .gb-unlinked-badge {
+  color: #1F2126;
 }
 
 .canvas-wrapper.gb-board .gb-unlinked-badge.gb-visible {
@@ -812,36 +862,48 @@ body.canvas-node-iframe-body[data-gb-kind="sticky"] {
   height: 13px;
 }
 
+/* Subtle non-intrusive micro-toast for frontmatter sync and presets */
 .canvas-wrapper.gb-board .gb-link-toast {
   position: absolute;
   left: 50%;
   bottom: 18px;
   z-index: 55;
   pointer-events: none;
-  padding: 6px 13px;
+  padding: 7px 14px;
   border-radius: 999px;
-  background: var(--gb-card);
-  border: 1px solid var(--gb-line);
+  background: var(--gb-fork-surface);
+  backdrop-filter: blur(8px);
+  border: 1px solid var(--gb-fork-border);
   color: var(--gb-ink);
   font-size: 12px;
-  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
+  font-weight: 500;
+  letter-spacing: 0.01em;
+  box-shadow: var(--gb-fork-shadow);
   opacity: 0;
-  transform: translate(-50%, 8px);
-  transition: opacity 180ms ease, transform 180ms ease;
+  transform: translate(-50%, 10px) scale(0.96);
+  transition: opacity 180ms ease, transform 200ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+body.theme-light .canvas-wrapper.gb-board .gb-link-toast {
+  color: #1F2126;
 }
 
 .canvas-wrapper.gb-board .gb-link-toast.gb-visible {
   opacity: 1;
-  transform: translate(-50%, 0);
+  transform: translate(-50%, 0) scale(1);
 }
 
-/* Cult Canvas Fork: scheme presets picker */
+/* Scheme presets picker with per-preset color accents */
 .canvas-wrapper.gb-board .gb-preset-panel {
-  width: 264px;
+  width: 276px;
   padding: 10px;
   display: flex;
   flex-direction: column;
   gap: 6px;
+  background: var(--gb-fork-surface);
+  backdrop-filter: blur(10px);
+  border: 1px solid var(--gb-fork-border);
+  box-shadow: var(--gb-fork-shadow);
 }
 
 .canvas-wrapper.gb-board .gb-preset-item {
@@ -849,29 +911,54 @@ body.canvas-node-iframe-body[data-gb-kind="sticky"] {
   align-items: flex-start;
   gap: 10px;
   padding: 8px 10px;
-  border-radius: 9px;
+  border-radius: 10px;
   cursor: pointer;
   border: 1px solid transparent;
   background: transparent;
-  transition: background 120ms ease, border-color 120ms ease, transform 120ms ease;
+  -webkit-tap-highlight-color: transparent;
+  transition: background 130ms ease, border-color 130ms ease, transform 130ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .canvas-wrapper.gb-board .gb-preset-item:hover {
   background: var(--background-modifier-hover);
-  border-color: var(--gb-line);
-  transform: translateX(2px);
+  border-color: var(--gb-fork-border);
+  transform: translateX(3px);
+}
+
+.canvas-wrapper.gb-board .gb-preset-item:active {
+  transform: translateX(1px) scale(0.98);
 }
 
 .canvas-wrapper.gb-board .gb-preset-icon {
   flex: 0 0 auto;
-  width: 28px;
-  height: 28px;
-  border-radius: 7px;
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
   display: flex;
   align-items: center;
   justify-content: center;
-  background: rgba(93, 178, 255, 0.14);
+  background: rgba(93, 178, 255, 0.16);
   color: var(--gb-blue);
+}
+
+.canvas-wrapper.gb-board .gb-preset-item[data-preset="meta-loop"] .gb-preset-icon {
+  background: rgba(185, 147, 255, 0.16);
+  color: var(--gb-fork-purple);
+}
+
+.canvas-wrapper.gb-board .gb-preset-item[data-preset="resource-loop"] .gb-preset-icon {
+  background: rgba(124, 232, 166, 0.16);
+  color: var(--gb-green);
+}
+
+.canvas-wrapper.gb-board .gb-preset-item[data-preset="scene-map"] .gb-preset-icon {
+  background: rgba(255, 176, 58, 0.16);
+  color: var(--gb-fork-amber);
+}
+
+.canvas-wrapper.gb-board .gb-preset-item[data-preset="character-relations"] .gb-preset-icon {
+  background: rgba(255, 90, 61, 0.16);
+  color: var(--gb-red);
 }
 
 .canvas-wrapper.gb-board .gb-preset-icon svg {
@@ -893,13 +980,17 @@ body.canvas-node-iframe-body[data-gb-kind="sticky"] {
   line-height: 1.25;
 }
 
+body.theme-light .canvas-wrapper.gb-board .gb-preset-title {
+  color: #1F2126;
+}
+
 .canvas-wrapper.gb-board .gb-preset-desc {
   font-size: 11px;
   color: var(--gb-soft);
   line-height: 1.3;
 }
 
-/* Cult Canvas Fork: mobile touch ergonomics (isDesktopOnly: false) */
+/* Mobile touch ergonomics & responsive bottom drawer */
 .canvas-wrapper.gb-board .gb-overlay,
 .canvas-wrapper.gb-board .gb-minimap,
 .canvas-wrapper.gb-board .gb-bend-layer {
@@ -916,15 +1007,24 @@ body.canvas-node-iframe-body[data-gb-kind="sticky"] {
   max-width: calc(100% - 20px);
   overflow-x: auto;
   overflow-y: hidden;
-  padding: 5px 6px;
-  gap: 4px;
-  border-radius: 14px;
+  scrollbar-width: none;
+  padding: 6px 8px;
+  gap: 5px;
+  border-radius: 16px;
+  background: var(--gb-fork-surface);
+  backdrop-filter: blur(10px);
+  border: 1px solid var(--gb-fork-border);
+  box-shadow: var(--gb-fork-shadow);
   -webkit-overflow-scrolling: touch;
+}
+
+.is-mobile .canvas-wrapper.gb-board .gb-toolbar::-webkit-scrollbar {
+  display: none;
 }
 
 .is-mobile .canvas-wrapper.gb-board .gb-toolbar .gb-sep {
   width: 1px;
-  height: 24px;
+  height: 26px;
   margin: 0 3px;
   flex: 0 0 auto;
 }
@@ -935,29 +1035,30 @@ body.canvas-node-iframe-body[data-gb-kind="sticky"] {
   width: 42px;
   height: 42px;
   flex: 0 0 auto;
-  border-radius: 10px;
+  border-radius: 11px;
 }
 
 .is-mobile .canvas-wrapper.gb-board .gb-panel {
   left: 50%;
   top: auto;
-  bottom: 72px;
+  bottom: 74px;
   transform: translateX(-50%);
   max-width: calc(100% - 24px);
   max-height: 55%;
   overflow-y: auto;
+  border-radius: 14px;
 }
 
 .is-mobile .canvas-wrapper.gb-board .gb-nav {
-  bottom: 74px;
+  bottom: 76px;
   right: 10px;
 }
 
 .is-mobile .canvas-wrapper.gb-board .gb-link-toast {
-  bottom: 74px;
+  bottom: 76px;
 }
 
 .is-mobile .canvas-wrapper.gb-board .gb-preset-item {
-  min-height: 44px;
+  min-height: 46px;
   padding: 10px 12px;
 }
