@@ -203,6 +203,45 @@ const STRINGS = {
     'popup.edgeLink': 'Link notes in frontmatter', 'popup.edgeUnlink': 'Unlink notes from frontmatter',
     'notice.linked': 'Linked: {a} <-> {b}', 'notice.unlinked': 'Unlinked: {a} / {b}',
     'command.autoLink': 'Toggle auto-links for new arrows',
+    'toolbar.presets': 'Scheme presets', 'toolbar.exportJson': 'Export graph to JSON',
+    'command.presets': 'Open scheme presets', 'command.exportJson': 'Export canvas graph to JSON',
+    'notice.presetAdded': 'Preset added: {name}',
+    'notice.exportedJson': 'Exported graph: {path}',
+    'notice.exportFailed': 'Could not export graph JSON.',
+    'preset.panelTitle': 'Gamedev presets',
+    'preset.coreLoop.title': 'Core Loop', 'preset.coreLoop.desc': 'Action -> Challenge -> Reward -> Upgrade',
+    'preset.coreLoop.action': '**Action**\nWhat the player does every moment',
+    'preset.coreLoop.challenge': '**Challenge**\nObstacle, tension or risk',
+    'preset.coreLoop.reward': '**Reward**\nFeedback, loot or progress',
+    'preset.coreLoop.upgrade': '**Upgrade**\nNew power or ability',
+    'preset.coreLoop.e1': 'meets', 'preset.coreLoop.e2': 'earns', 'preset.coreLoop.e3': 'invests', 'preset.coreLoop.e4': 'stronger',
+    'preset.metaLoop.title': 'Meta Loop', 'preset.metaLoop.desc': 'Session -> Meta progression -> Unlock -> New goal',
+    'preset.metaLoop.session': '**Session / Run**\nCore loop play',
+    'preset.metaLoop.progress': '**Meta progression**\nCurrency, story flags, mastery',
+    'preset.metaLoop.unlock': '**Unlock / Twist**\nNew area, mechanic or lore',
+    'preset.metaLoop.goal': '**New goal**\nMotivation for next session',
+    'preset.metaLoop.e1': 'accumulates', 'preset.metaLoop.e2': 'opens', 'preset.metaLoop.e3': 'sets', 'preset.metaLoop.e4': 'drives',
+    'preset.resourceLoop.title': 'Resource Loop', 'preset.resourceLoop.desc': '+Source -> Converter -> Pool -> -Sink -> Lock',
+    'preset.resourceLoop.source': '**+ Source**\nGenerates resource',
+    'preset.resourceLoop.converter': '**Converter**\nCraft or trade',
+    'preset.resourceLoop.pool': '**Pool**\nPlayer inventory / cap',
+    'preset.resourceLoop.sink': '**- Sink**\nConsumes resource',
+    'preset.resourceLoop.lock': '**Hard Lock**\nGate or requirement',
+    'preset.resourceLoop.eConvert': 'converts', 'preset.resourceLoop.eUnlock': 'unlocks', 'preset.resourceLoop.eFeedback': 'scales',
+    'preset.sceneMap.title': 'Scene & Atmosphere Map', 'preset.sceneMap.desc': 'Scenes, transitions, hidden twist and mood',
+    'preset.sceneMap.group': 'Act / Location',
+    'preset.sceneMap.scene1': '**Scene 1: Exposition**\nEstablish mood and space',
+    'preset.sceneMap.scene2': '**Scene 2: Tension**\nDetail feels off',
+    'preset.sceneMap.scene3': '**Scene 3: Climax**\nPayoff and choice',
+    'preset.sceneMap.twist': '**Hidden twist**\nTrue context behind events',
+    'preset.sceneMap.atmosphere': 'Atmosphere note:\nLight, palette, sound, pace',
+    'preset.sceneMap.eTransition': 'leads to', 'preset.sceneMap.eEscalation': 'escalates', 'preset.sceneMap.eHint': 'foreshadows', 'preset.sceneMap.eReveal': 'reveals',
+    'preset.characterRelations.title': 'Character Relations', 'preset.characterRelations.desc': 'Protagonist, ally, antagonist and hidden motive',
+    'preset.characterRelations.protagonist': '**Protagonist**\nGoal and inner flaw',
+    'preset.characterRelations.ally': '**Ally / Mirror**\nSupport or contrast',
+    'preset.characterRelations.antagonist': '**Antagonist / Shadow**\nOpposing force',
+    'preset.characterRelations.motive': 'Hidden motive:\nWhat is left unsaid',
+    'preset.characterRelations.eTrust': 'trust / bond', 'preset.characterRelations.eConflict': 'conflict', 'preset.characterRelations.eTension': 'secret link', 'preset.characterRelations.eDrives': 'drives',
   },
   ru: {
     'color.red': 'Красный', 'color.white': 'Белый', 'color.yellow': 'Жёлтый', 'color.blue': 'Синий', 'color.green': 'Зелёный',
@@ -253,6 +292,45 @@ const STRINGS = {
     'popup.edgeLink': 'Привязать в «связи»', 'popup.edgeUnlink': 'Отвязать от «связи»',
     'notice.linked': 'Связи: {a} <-> {b}', 'notice.unlinked': 'Связь убрана: {a} / {b}',
     'command.autoLink': 'Авто-связи в «связи»: вкл/выкл',
+    'toolbar.presets': 'Пресеты схем', 'toolbar.exportJson': 'Экспорт графа в JSON',
+    'command.presets': 'Открыть пресеты схем', 'command.exportJson': 'Экспорт графа доски в JSON',
+    'notice.presetAdded': 'Добавлен пресет: {name}',
+    'notice.exportedJson': 'Граф сохранён: {path}',
+    'notice.exportFailed': 'Не удалось экспортировать граф в JSON.',
+    'preset.panelTitle': 'Пресеты схем',
+    'preset.coreLoop.title': 'Core Loop (игровой цикл)', 'preset.coreLoop.desc': 'Действие -> Вызов -> Награда -> Усиление',
+    'preset.coreLoop.action': '**Действие**\nЧто игрок делает постоянно',
+    'preset.coreLoop.challenge': '**Вызов**\nПрепятствие, риск или бой',
+    'preset.coreLoop.reward': '**Награда**\nОтклик, ресурс или прогресс',
+    'preset.coreLoop.upgrade': '**Усиление**\nНовый навык или инструмент',
+    'preset.coreLoop.e1': 'встречает', 'preset.coreLoop.e2': 'даёт', 'preset.coreLoop.e3': 'вкладывает', 'preset.coreLoop.e4': 'усиливает',
+    'preset.metaLoop.title': 'Meta Loop (мета-цикл)', 'preset.metaLoop.desc': 'Сессия -> Мета-прогрессия -> Разблокировка -> Цель',
+    'preset.metaLoop.session': '**Сессия / Забег**\nПрохождение базового цикла',
+    'preset.metaLoop.progress': '**Мета-прогрессия**\nФлаги сюжета, валюта, опыт',
+    'preset.metaLoop.unlock': '**Разблокировка / Твист**\nНовая сцена, механика или лор',
+    'preset.metaLoop.goal': '**Новая цель**\nПричина вернуться в игру',
+    'preset.metaLoop.e1': 'копит', 'preset.metaLoop.e2': 'открывает', 'preset.metaLoop.e3': 'ставит', 'preset.metaLoop.e4': 'ведёт к',
+    'preset.resourceLoop.title': 'Поток ресурсов', 'preset.resourceLoop.desc': '+Источник -> Конвертер -> Хранилище -> -Сток -> Лок',
+    'preset.resourceLoop.source': '**+ Источник**\nОткуда приходит ресурс',
+    'preset.resourceLoop.converter': '**Конвертер**\nКрафт или обмен',
+    'preset.resourceLoop.pool': '**Хранилище**\nЛимит и запас игрока',
+    'preset.resourceLoop.sink': '**- Сток**\nКуда тратится ресурс',
+    'preset.resourceLoop.lock': '**Жёсткий лок**\nУсловие или барьер',
+    'preset.resourceLoop.eConvert': 'преобразует', 'preset.resourceLoop.eUnlock': 'снимает лок', 'preset.resourceLoop.eFeedback': 'ускоряет',
+    'preset.sceneMap.title': 'Карта сцен и атмосферы', 'preset.sceneMap.desc': 'Сцены, переходы, скрытый твист и настроение',
+    'preset.sceneMap.group': 'Акт / Локация',
+    'preset.sceneMap.scene1': '**Сцена 1: Экспозиция**\nВайб, пространство и ритм',
+    'preset.sceneMap.scene2': '**Сцена 2: Напряжение**\nСтранная деталь или сдвиг',
+    'preset.sceneMap.scene3': '**Сцена 3: Кульминация**\nРазвязка и выбор',
+    'preset.sceneMap.twist': '**Скрытый твист**\nИстинный смысл происходящего',
+    'preset.sceneMap.atmosphere': 'Атмосфера:\nСвет, палитра, звук, темп',
+    'preset.sceneMap.eTransition': 'переход', 'preset.sceneMap.eEscalation': 'нарастает', 'preset.sceneMap.eHint': 'намёк', 'preset.sceneMap.eReveal': 'раскрывает',
+    'preset.characterRelations.title': 'Связи персонажей', 'preset.characterRelations.desc': 'Протагонист, союзник, антагонист и скрытый мотив',
+    'preset.characterRelations.protagonist': '**Протагонист**\nЦель и внутренняя трещина',
+    'preset.characterRelations.ally': '**Союзник / Зеркало**\nПоддержка или контраст',
+    'preset.characterRelations.antagonist': '**Антагонист / Тень**\nПротивостояние',
+    'preset.characterRelations.motive': 'Скрытый мотив:\nО чём персонажи молчат',
+    'preset.characterRelations.eTrust': 'доверие', 'preset.characterRelations.eConflict': 'конфликт', 'preset.characterRelations.eTension': 'тайная связь', 'preset.characterRelations.eDrives': 'движет',
   },
 };
 // The names the language list shows, each in its own language.
@@ -1205,6 +1283,7 @@ class Board {
     this.lastPointerClient = null;
     this.pendingUnlinkedEdge = false;
     this.linkToastTimer = null;
+    this.presetsOpen = false;
     this.styleSnaps = new Map();
     this.lastSelection = new Set(this.canvas.selection); // to see which cards a selection change left
     this.bend = null; // a bend point being dragged
@@ -1258,6 +1337,39 @@ class Board {
     this.toolbarEl.createDiv({ cls: 'gb-sep' });
     this.autoLinkButton = this.toolbarEl.createDiv({ cls: 'gb-tool gb-autolink-toggle', attr: { 'data-tool': 'autolink' } });
     this.autoLinkButton.addEventListener('click', () => this.plugin.toggleAutoLinkMode());
+
+    this.presetsButton = this.toolbarEl.createDiv({ cls: 'gb-tool', attr: { 'data-tool': 'presets' } });
+    obsidian.setIcon(this.presetsButton, pickIcon(['layout-template', 'sparkles', 'layout-grid']));
+    this.setTooltip(this.presetsButton, t('toolbar.presets'));
+    this.presetsButton.addEventListener('click', (e) => {
+      e.stopPropagation();
+      this.togglePresetPanel();
+    });
+
+    this.exportButton = this.toolbarEl.createDiv({ cls: 'gb-tool', attr: { 'data-tool': 'export-json' } });
+    obsidian.setIcon(this.exportButton, pickIcon(['file-json', 'file-code', 'download']));
+    this.setTooltip(this.exportButton, t('toolbar.exportJson'));
+    this.exportButton.addEventListener('click', () => { void this.exportGraphJson(); });
+
+    this.presetPanel = w.createDiv({ cls: 'gb-ui gb-panel gb-preset-panel' });
+    this.presetPanel.createDiv({ cls: 'gb-panel-head' }).createSpan({ text: t('preset.panelTitle') });
+    for (const preset of FORK_FEATURES.presets.PRESET_LIST) {
+      const item = this.presetPanel.createDiv({ cls: 'gb-preset-item' });
+      const iconWrap = item.createDiv({ cls: 'gb-preset-icon' });
+      obsidian.setIcon(iconWrap, pickIcon([preset.icon.toLowerCase(), preset.fallbackIcon || 'layout-grid', 'shapes']));
+      const body = item.createDiv({ cls: 'gb-preset-body' });
+      body.createDiv({ cls: 'gb-preset-title', text: t(preset.titleKey) });
+      body.createDiv({ cls: 'gb-preset-desc', text: t(preset.descKey) });
+      item.addEventListener('click', () => this.insertPreset(preset.id));
+    }
+    const closePresets = (e) => {
+      if (!this.presetsOpen) return;
+      if (this.presetPanel && this.presetPanel.contains(e.target)) return;
+      if (this.presetsButton && this.presetsButton.contains(e.target)) return;
+      this.togglePresetPanel(false);
+    };
+    w.addEventListener('pointerdown', closePresets, true);
+    this.restorers.push(() => w.removeEventListener('pointerdown', closePresets, true));
 
     this.unlinkedBadgeEl = w.createDiv({ cls: 'gb-unlinked-badge' });
     const badgeIcon = this.unlinkedBadgeEl.createSpan({ cls: 'gb-unlinked-badge-icon' });
@@ -1420,7 +1532,7 @@ class Board {
     for (const restore of this.restorers.splice(0)) restore();
     if (this.canvas.menu && this.canvas.menu.menuEl) this.clearPopup(this.canvas.menu.menuEl);
     if (this.linkToastTimer) { window.clearTimeout(this.linkToastTimer); this.linkToastTimer = null; }
-    for (const el of [this.overlayEl, this.toolbarEl, this.markerPanel, this.shapePanel, this.navEl, this.acHintEl, this.unlinkedBadgeEl, this.linkToastEl]) el && el.remove();
+    for (const el of [this.overlayEl, this.toolbarEl, this.markerPanel, this.shapePanel, this.navEl, this.acHintEl, this.unlinkedBadgeEl, this.linkToastEl, this.presetPanel]) el && el.remove();
     const w = this.canvas.wrapperEl;
     w.removeClass('gb-board', 'gb-space');
     delete w.dataset.gbTool;
@@ -2288,6 +2400,51 @@ class Board {
     this.canvas.requestSave();
     this.renderPopup(true);
     if (lastNotice) this.showLinkToast(lastNotice);
+  }
+
+  togglePresetPanel(force = null) {
+    this.presetsOpen = force === null ? !this.presetsOpen : Boolean(force);
+    if (this.presetsButton) this.presetsButton.toggleClass('is-active', this.presetsOpen);
+    if (this.presetPanel && this.presetsButton) {
+      this.placePanel(this.presetPanel, this.presetsButton, this.presetsOpen);
+    }
+  }
+
+  insertPreset(presetId) {
+    if (this.canvas.readonly) return;
+    const center = {
+      x: Number.isFinite(this.canvas.tx) ? this.canvas.tx : 0,
+      y: Number.isFinite(this.canvas.ty) ? this.canvas.ty : 0,
+    };
+    const preset = FORK_FEATURES.presets.buildPreset(presetId, center, (k) => t(k));
+    const current = this.canvas.getData();
+    this.canvas.pushHistory(current);
+    const nextData = {
+      nodes: [...(current.nodes || []), ...preset.nodes],
+      edges: [...(current.edges || []), ...preset.edges],
+    };
+    this.canvas.importData(nextData, true);
+    this.canvas.requestSave();
+    this.togglePresetPanel(false);
+    const meta = FORK_FEATURES.presets.PRESET_LIST.find((p) => p.id === presetId);
+    this.showLinkToast(t('notice.presetAdded', { name: meta ? t(meta.titleKey) : presetId }));
+  }
+
+  async exportGraphJson() {
+    try {
+      const data = this.canvas.getData();
+      const canvasPath = (this.view && this.view.file && this.view.file.path) || '';
+      const graph = FORK_FEATURES.graphExport.exportCanvasToGraphJson(data, { sourceCanvas: canvasPath || null });
+      const targetPath = FORK_FEATURES.graphExport.buildExportFilePath(canvasPath);
+      const json = JSON.stringify(graph, null, 2) + '\n';
+      await this.plugin.app.vault.adapter.write(targetPath, json);
+      const msg = t('notice.exportedJson', { path: targetPath });
+      this.showLinkToast(msg);
+      new obsidian.Notice(msg);
+    } catch (err) {
+      console.error('Cult Canvas Fork: JSON export failed', err);
+      new obsidian.Notice(t('notice.exportFailed'));
+    }
   }
 
   // ---------- layers and duplicates
@@ -3277,6 +3434,26 @@ class CultCanvasPlugin extends obsidian.Plugin {
         const b = this.activeBoard();
         if (!b) return false;
         if (!checking) void this.toggleAutoLinkMode();
+        return true;
+      },
+    });
+    this.addCommand({
+      id: 'open-scheme-presets',
+      name: t('command.presets'),
+      checkCallback: (checking) => {
+        const b = this.activeBoard();
+        if (!b) return false;
+        if (!checking) b.togglePresetPanel(true);
+        return true;
+      },
+    });
+    this.addCommand({
+      id: 'export-graph-json',
+      name: t('command.exportJson'),
+      checkCallback: (checking) => {
+        const b = this.activeBoard();
+        if (!b) return false;
+        if (!checking) void b.exportGraphJson();
         return true;
       },
     });

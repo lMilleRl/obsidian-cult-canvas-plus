@@ -834,3 +834,67 @@ body.canvas-node-iframe-body[data-gb-kind="sticky"] {
   opacity: 1;
   transform: translate(-50%, 0);
 }
+
+/* Cult Canvas Fork: scheme presets picker */
+.canvas-wrapper.gb-board .gb-preset-panel {
+  width: 264px;
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.canvas-wrapper.gb-board .gb-preset-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 8px 10px;
+  border-radius: 9px;
+  cursor: pointer;
+  border: 1px solid transparent;
+  background: transparent;
+  transition: background 120ms ease, border-color 120ms ease, transform 120ms ease;
+}
+
+.canvas-wrapper.gb-board .gb-preset-item:hover {
+  background: var(--background-modifier-hover);
+  border-color: var(--gb-line);
+  transform: translateX(2px);
+}
+
+.canvas-wrapper.gb-board .gb-preset-icon {
+  flex: 0 0 auto;
+  width: 28px;
+  height: 28px;
+  border-radius: 7px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(93, 178, 255, 0.14);
+  color: var(--gb-blue);
+}
+
+.canvas-wrapper.gb-board .gb-preset-icon svg {
+  width: 15px;
+  height: 15px;
+}
+
+.canvas-wrapper.gb-board .gb-preset-body {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.canvas-wrapper.gb-board .gb-preset-title {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--gb-ink);
+  line-height: 1.25;
+}
+
+.canvas-wrapper.gb-board .gb-preset-desc {
+  font-size: 11px;
+  color: var(--gb-soft);
+  line-height: 1.3;
+}
