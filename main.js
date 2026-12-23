@@ -3044,7 +3044,7 @@ class Board {
       this.edgeSyncTimer = null;
       this.edgeSyncQueue = this.edgeSyncQueue
         .then(() => this.runEdgeLinkSync())
-        .catch((err) => console.error('Cult Canvas Fork: callout link sync failed', err));
+        .catch((err) => console.error('Cult Canvas Plus: callout link sync failed', err));
     }, delay);
   }
 
@@ -3144,7 +3144,7 @@ class Board {
       this.showLinkToast(msg);
       new obsidian.Notice(msg);
     } catch (err) {
-      console.error('Cult Canvas Fork: JSON export failed', err);
+      console.error('Cult Canvas Plus: JSON export failed', err);
       new obsidian.Notice(t('notice.exportFailed'));
     }
   }

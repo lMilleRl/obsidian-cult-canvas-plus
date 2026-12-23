@@ -1,10 +1,10 @@
 {
-  "id": "cult-canvas-fork",
-  "name": "Cult Canvas Fork",
-  "version": "0.4.0",
+  "id": "cult-canvas-plus",
+  "name": "Cult Canvas Plus",
+  "version": "1.0.0",
   "minAppVersion": "1.15.0",
-  "description": "Fork of Cult Canvas (v0.3.1 by Saneety) with auto-snapping arrows, collapsed Scheme links callout sync, mobile support, and JSON graph export. Needs Advanced Canvas.",
-  "author": "Mark Kutsenosov (fork of Cult Canvas by Saneety)",
-  "authorUrl": "https://github.com/Saneety/cult-canvas",
+  "description": "Whiteboard canvas with auto-snapping arrows, self-healing collapsed Scheme links callouts in Markdown notes, arrow-label relations, JSON graph export, and mobile support. Fork of Cult Canvas. Needs Advanced Canvas.",
+  "author": "Mark Kutsenosov",
+  "authorUrl": "https://github.com/lMilleRl",
   "isDesktopOnly": false
 }

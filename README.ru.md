@@ -1,16 +1,16 @@
-# Cult Canvas
+# Cult Canvas Plus
 
 [English](README.md) · **Русский**
 
 **Превращает канвасы Obsidian в доску.** Стикеры, фигуры, маркер от руки, разделы, слои и миникарта поверх обычного Canvas. Доски остаются простыми файлами `.canvas`, ссылки `[[...]]` в них работают.
 
-[Установка](#установка) · [Горячие клавиши](#горячие-клавиши) · [Подробный гайд](docs/guide.ru.md) · [Обратная связь](#обратная-связь) · [Релизы](https://github.com/Saneety/cult-canvas/releases)
+[Установка](#установка) · [Горячие клавиши](#горячие-клавиши) · [Подробный гайд](docs/guide.ru.md) · [Обратная связь](#обратная-связь) · [Релизы](https://github.com/lMilleRl/obsidian-cult-canvas-plus/releases)
 
 ![Сборка доски: стикер, ромб, стрелка между ними, обводка маркером и копия через Alt+перетаскивание](docs/hero.gif)
 
-> **О форке:** Это **Cult Canvas Fork** (v0.4.0) - форк [Cult Canvas v0.3.1](https://github.com/Saneety/cult-canvas) от **Saneety (Антона Рубана)** под лицензией MIT. Все оригинальные инструменты доски, лицензия и авторство сохранены.
+> **О форке:** **Cult Canvas Plus** (v1.0.0) - форк [Cult Canvas v0.3.1](https://github.com/Saneety/cult-canvas) от **Saneety (Антона Рубана)** под лицензией MIT. Все оригинальные инструменты доски, лицензия и авторство сохранены.
 
-## Что нового в Cult Canvas Fork
+## Что нового в Cult Canvas Plus
 
 - **Авто-привязка стрелок**: при перемещении или ресайзе карточек стрелки сами перецепляются к ближайшей стороне (`top` / `right` / `bottom` / `left`) с гистерезисом у диагонали 45 градусов, чтобы не дёргаться. Можно отключить в настройках или зафиксировать стороны у конкретной стрелки через контекстное меню / попап.
 - **Двусторонние связи в свёрнутом callout-блоке `Scheme links` (строго только `.md`-заметки)**: стрелка между двумя заметками автоматически обновляет свёрнутый блок `> [!info]- Scheme links` между маркерами `<!-- cult-canvas-links:start -->` и `<!-- cult-canvas-links:end -->` внизу обеих заметок в формате `[[схема.canvas|схема]]: [[откуда]] - [[куда]]` (или `[[схема.canvas|схема]]: [[откуда]] подпись [[куда]]`, если на стрелке есть подпись). Все три ссылки кликабельны и работают в графе Obsidian, связи с других схем сохраняются, случайные правки внутри блока сами чинятся при следующем сохранении схемы, а при удалении последней связи блок чисто исчезает.
@@ -23,8 +23,8 @@
 ### Ручная установка (форк)
 
 1. Выполни `npm install && npm run build` (или возьми уже собранные файлы из репозитория).
-2. Скопируй `main.js`, `manifest.json` и `styles.css` в папку `<хранилище>/.obsidian/plugins/cult-canvas-fork/`.
-3. Перезапусти Obsidian и включи **Cult Canvas Fork** (нужен плагин **Advanced Canvas**).
+2. Скопируй `main.js`, `manifest.json` и `styles.css` в папку `<хранилище>/.obsidian/plugins/cult-canvas-plus/`.
+3. Перезапусти Obsidian и включи **Cult Canvas Plus** (нужен плагин **Advanced Canvas**).
 
 ## Что внутри
 
@@ -56,7 +56,7 @@
 2. Найди **Cult Canvas**, установи и включи.
 3. Открой любой `.canvas`: панель инструментов слева.
 
-Чтобы поставить вручную, скачай `main.js`, `manifest.json` и `styles.css` из [последнего релиза](https://github.com/Saneety/cult-canvas/releases/latest) в `<хранилище>/.obsidian/plugins/cult-canvas/` и включи плагин. Язык - в настройках плагина. Только для компьютера (Windows, macOS, Linux).
+Чтобы поставить вручную, скачай `main.js`, `manifest.json` и `styles.css` из [последнего релиза](https://github.com/lMilleRl/obsidian-cult-canvas-plus/releases/latest) в `<хранилище>/.obsidian/plugins/cult-canvas-plus/` и включи плагин. Или поставь через [BRAT](https://github.com/TfTHacker/obsidian42-brat): добавь `lMilleRl/obsidian-cult-canvas-plus`. Работает на компьютере и на телефоне.
 
 ## Горячие клавиши
 
@@ -80,7 +80,7 @@
 
 ## Обратная связь
 
-Что-то сломалось? [Напиши об ошибке](https://github.com/Saneety/cult-canvas/issues/new?template=bug_report.yml). Есть идея или вопрос? Пиши в [Discussions](https://github.com/Saneety/cult-canvas/discussions), там же можно поддержать чужие идеи. Можно по-русски.
+Нашёл ошибку или есть идея для Cult Canvas Plus? [Открой issue](https://github.com/lMilleRl/obsidian-cult-canvas-plus/issues). Про оригинальные инструменты доски можно написать и в Cult Canvas: [сообщить об ошибке](https://github.com/Saneety/cult-canvas/issues/new?template=bug_report.yml) или в [Discussions](https://github.com/Saneety/cult-canvas/discussions). Можно по-русски.
 
 ## Приватность
 
@@ -92,4 +92,4 @@
 
 ## Лицензия
 
-[MIT](LICENSE) © 2026 Saneety. Внутри [perfect-freehand](https://github.com/steveruizok/perfect-freehand) (MIT) и [Shantell Sans](https://github.com/arrowtype/shantell-sans) (SIL Open Font License 1.1, [OFL.txt](OFL.txt)).
+[MIT](LICENSE) © 2026 Saneety (оригинальный [Cult Canvas](https://github.com/Saneety/cult-canvas)), © 2026 Mark Kutsenosov (изменения Cult Canvas Plus). Внутри [perfect-freehand](https://github.com/steveruizok/perfect-freehand) (MIT) и [Shantell Sans](https://github.com/arrowtype/shantell-sans) (SIL Open Font License 1.1, [OFL.txt](OFL.txt)).

@@ -1,16 +1,16 @@
-# Cult Canvas
+# Cult Canvas Plus
 
 **English** · [Русский](README.ru.md)
 
 **Turn Obsidian canvases into a whiteboard.** Sticky notes, shapes, a freehand marker, frames, layers and a minimap on top of the core Canvas. Your boards stay plain `.canvas` files with working `[[links]]`.
 
-[Install](#install) · [Shortcuts](#shortcuts) · [Full guide](docs/guide.md) · [Feedback](#feedback) · [Releases](https://github.com/Saneety/cult-canvas/releases)
+[Install](#install) · [Shortcuts](#shortcuts) · [Full guide](docs/guide.md) · [Feedback](#feedback) · [Releases](https://github.com/lMilleRl/obsidian-cult-canvas-plus/releases)
 
 ![Building a board: a sticky note, a diamond, an arrow between them, a marker loop and an Alt+drag copy](docs/hero.gif)
 
-> **Fork Notice:** This is **Cult Canvas Fork** (v0.4.0), a fork of [Cult Canvas v0.3.1](https://github.com/Saneety/cult-canvas) by **Saneety (Anton Ruban)** under the MIT License. All original whiteboard tools, license notices, and attribution are preserved.
+> **Fork notice:** **Cult Canvas Plus** (v1.0.0) is a fork of [Cult Canvas v0.3.1](https://github.com/Saneety/cult-canvas) by **Saneety (Anton Ruban)** under the MIT License. All original whiteboard tools, license notices, and attribution are preserved.
 
-## New in Cult Canvas Fork
+## New in Cult Canvas Plus
 
 - **Auto-snapping arrows**: When you move or resize cards, connected arrows automatically re-attach to the closest side (`top` / `right` / `bottom` / `left`) with diagonal hysteresis so arrows do not flicker near 45 degrees. Can be toggled globally in settings or locked per arrow via right-click menu or edge popup.
 - **Bidirectional collapsed `Scheme links` callout block (strictly `.md` notes only)**: Connecting two Markdown file cards automatically maintains a collapsed `> [!info]- Scheme links` callout block wrapped in `<!-- cult-canvas-links:start -->` / `<!-- cult-canvas-links:end -->` markers at the bottom of both notes, recording `[[scheme.canvas|scheme]]: [[from]] - [[to]]` (or `[[scheme.canvas|scheme]]: [[from]] <label> [[to]]` when the arrow has a label). All three wikilinks are real clickable Obsidian links, links from other canvases are preserved, accidental edits inside the marker block self-heal on next canvas save, and the block is cleanly removed when the last link is deleted.
@@ -20,11 +20,6 @@
 - **Full Mobile Support (`isDesktopOnly: false`)**: Responsive bottom horizontal toolbar drawer with 42px+ touch targets, `touch-action: none` on drawing/bend layers, and safe clipboard fallback.
 - **Clean JSON Graph Export**: Export the active `.canvas` to a sibling `<name>.graph.json` file with resolved `.md` paths, group membership, and edge link/lock metadata.
 
-### Manual Installation (Fork)
-
-1. Run `npm install && npm run build` (or copy the prebuilt files from this repo).
-2. Copy `main.js`, `manifest.json`, and `styles.css` into `<vault>/.obsidian/plugins/cult-canvas-fork/`.
-3. Restart Obsidian (or reload plugins) and enable **Cult Canvas Fork** (requires **Advanced Canvas**).
 
 ## What you get
 
@@ -53,10 +48,14 @@
 > **Install [Advanced Canvas](https://github.com/Developer-Mike/obsidian-advanced-canvas) first.** Cult Canvas is built on it. Without it the toolbar still shows, but bend points on arrows, shapes, sticky notes, marker lines and text sizes do not work. While it is missing or turned off, a hint on the board offers to install or enable it.
 
 1. In **Settings → Community plugins → Browse**, install and enable **Advanced Canvas**.
-2. Search for **Cult Canvas**, install and enable it.
+2. Install **Cult Canvas Plus** with **BRAT** (add `lMilleRl/obsidian-cult-canvas-plus`) or by hand (see below), then enable it.
 3. Open any `.canvas` file: the toolbar is on the left.
 
-To install by hand, download `main.js`, `manifest.json` and `styles.css` from the [latest release](https://github.com/Saneety/cult-canvas/releases/latest) into `<your vault>/.obsidian/plugins/cult-canvas/` and enable the plugin. Desktop only (Windows, macOS, Linux).
+**BRAT:** install the [BRAT](https://github.com/TfTHacker/obsidian42-brat) plugin, open **BRAT settings → Add beta plugin**, paste `lMilleRl/obsidian-cult-canvas-plus`, then enable **Cult Canvas Plus**. BRAT also delivers updates.
+
+**By hand:** download `main.js`, `manifest.json` and `styles.css` from the [latest release](https://github.com/lMilleRl/obsidian-cult-canvas-plus/releases/latest) into `<your vault>/.obsidian/plugins/cult-canvas-plus/` and enable the plugin. Works on desktop and mobile.
+
+**From source:** run `npm install && npm run build` and copy the three files into the same folder.
 
 ## Shortcuts
 
@@ -80,7 +79,7 @@ A board is a [JSON Canvas](https://jsoncanvas.org) file. Cult Canvas adds only a
 
 ## Feedback
 
-Found a bug? [Report it](https://github.com/Saneety/cult-canvas/issues/new?template=bug_report.yml). An idea or a question? Write in [Discussions](https://github.com/Saneety/cult-canvas/discussions), where you can also upvote other people's ideas. English and Russian are both fine.
+Found a bug or have an idea for Cult Canvas Plus? [Open an issue](https://github.com/lMilleRl/obsidian-cult-canvas-plus/issues). Bugs in the original whiteboard features can also go to Cult Canvas: [report it](https://github.com/Saneety/cult-canvas/issues/new?template=bug_report.yml) or write in its [Discussions](https://github.com/Saneety/cult-canvas/discussions). English and Russian are both fine.
 
 ## Privacy
 
@@ -92,4 +91,4 @@ No network requests, accounts or telemetry. The plugin reads a file outside the 
 
 ## License
 
-[MIT](LICENSE) © 2026 Saneety. Includes [perfect-freehand](https://github.com/steveruizok/perfect-freehand) (MIT) and [Shantell Sans](https://github.com/arrowtype/shantell-sans) (SIL Open Font License 1.1, [OFL.txt](OFL.txt)).
+[MIT](LICENSE) © 2026 Saneety (original [Cult Canvas](https://github.com/Saneety/cult-canvas)), © 2026 Mark Kutsenosov (Cult Canvas Plus modifications). Includes [perfect-freehand](https://github.com/steveruizok/perfect-freehand) (MIT) and [Shantell Sans](https://github.com/arrowtype/shantell-sans) (SIL Open Font License 1.1, [OFL.txt](OFL.txt)).
