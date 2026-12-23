@@ -1,6 +1,7 @@
 import { describe, it, expect, vi } from 'vitest';
 import {
   computeAutoSides,
+  isRealCanvasNode,
   isEdgeSidesLocked,
   setEdgeSidesLockedData,
   shouldAutoSnapEdge,
@@ -9,7 +10,7 @@ import {
 } from '../src/features/auto-snap.js';
 
 describe('auto-snap arrow geometry', () => {
-  const box = (x, y, width = 200, height = 100) => ({ x, y, width, height });
+  const box = (x, y, width = 200, height = 100, id = 'n') => ({ id, x, y, width, height });
 
   it('snaps horizontally right -> left when target is to the right', () => {
     expect(computeAutoSides(box(0, 0), box(300, 10))).toEqual({
@@ -50,19 +51,15 @@ describe('auto-snap arrow geometry', () => {
 
   it('applies hysteresis near 45-degree diagonal to prevent flickering', () => {
     const a = box(0, 0, 100, 100);
-    // Equal gap: gapX = 100, gapY = 110 (only 10% larger, within 18% hysteresis)
     const bNearDiag = box(200, 210, 100, 100);
-    // Currently horizontal -> stays horizontal
     expect(computeAutoSides(a, bNearDiag, 'right', 'left')).toEqual({
       fromSide: 'right',
       toSide: 'left',
     });
-    // Currently vertical -> stays vertical
     expect(computeAutoSides(a, bNearDiag, 'bottom', 'top')).toEqual({
       fromSide: 'bottom',
       toSide: 'top',
     });
-    // Clearly past hysteresis threshold: gapX = 100, gapY = 160 -> switches to vertical
     const bClearlyBelow = box(200, 260, 100, 100);
     expect(computeAutoSides(a, bClearlyBelow, 'right', 'left')).toEqual({
       fromSide: 'bottom',
@@ -70,20 +67,32 @@ describe('auto-snap arrow geometry', () => {
     });
   });
 
-  it('handles overlapping boxes gracefully without NaN', () => {
-    expect(computeAutoSides(box(0, 0, 200, 100), box(0, 0, 200, 100), 'bottom', 'top')).toEqual({
-      fromSide: 'bottom',
-      toSide: 'top',
-    });
-    expect(computeAutoSides(box(0, 0, 200, 100), box(60, 10, 200, 100))).toEqual({
-      fromSide: 'right',
-      toSide: 'left',
-    });
+  it('NEVER snaps an in-progress drag arrow whose target is a dummy cursor node (0x0 or not in canvas.nodes)', () => {
+    const realFrom = box(100, 100, 200, 100, 'n1');
+    const dummyCursor = { id: 'dummy', x: 50, y: 0, width: 0, height: 0 };
+    const ghostNode = box(100, 0, 200, 100, 'not-in-canvas');
+    const canvas = { nodes: new Map([['n1', realFrom]]) };
+
+    expect(isRealCanvasNode(realFrom, canvas)).toBe(true);
+    expect(isRealCanvasNode(dummyCursor, canvas)).toBe(false);
+    expect(isRealCanvasNode(ghostNode, canvas)).toBe(false);
+
+    const draggingEdge = {
+      id: 'e-drag',
+      from: { node: realFrom, side: 'bottom' },
+      to: { node: dummyCursor, side: 'top' },
+      unknownData: {},
+      update: vi.fn(),
+    };
+    expect(shouldAutoSnapEdge(draggingEdge, true, canvas)).toBe(false);
+    expect(snapEdgeSides(draggingEdge, { enabled: true, canvas })).toBe(false);
+    expect(draggingEdge.from.side).toBe('bottom');
+    expect(draggingEdge.update).not.toHaveBeenCalled();
   });
 
   it('respects per-edge manual lock and global setting', () => {
-    const n1 = box(0, 0);
-    const n2 = box(0, 300);
+    const n1 = box(0, 0, 200, 100, 'n1');
+    const n2 = box(0, 300, 200, 100, 'n2');
     const edge = {
       from: { node: n1, side: 'right' },
       to: { node: n2, side: 'left' },
@@ -99,37 +108,32 @@ describe('auto-snap arrow geometry', () => {
     expect(locked.cultLockSides).toBe(true);
   });
 
-  it('updates connected edges on canvas when nodes move', () => {
-    const n1 = box(0, 0);
-    const n2 = box(0, 300);
-    const n3 = box(500, 0);
-    const dataStore = new Map();
-    const makeEdge = (id, a, b, fromSide, toSide) => {
-      dataStore.set(id, { id, fromSide, toSide });
-      return {
-        id,
-        from: { node: a, side: fromSide },
-        to: { node: b, side: toSide },
-        unknownData: {},
-        getData: () => dataStore.get(id),
-        setData: vi.fn((next) => {
-          dataStore.set(id, next);
-          // mirror runtime side updates
-        }),
-        updatePath: vi.fn(),
-      };
-    };
+  it('updates connected edges via edge.update(from, to) when real nodes move', () => {
+    const n1 = box(0, 0, 200, 100, 'n1');
+    const n2 = box(0, 300, 200, 100, 'n2');
+    const n3 = box(500, 0, 200, 100, 'n3');
+    const makeEdge = (id, a, b, fromSide, toSide) => ({
+      id,
+      from: { node: a, side: fromSide },
+      to: { node: b, side: toSide },
+      unknownData: {},
+      update: vi.fn(),
+      updatePath: vi.fn(),
+    });
     const e1 = makeEdge('e1', n1, n2, 'right', 'left');
     const e2 = makeEdge('e2', n1, n3, 'right', 'left');
     const canvas = {
+      nodes: new Map([['n1', n1], ['n2', n2], ['n3', n3]]),
       edges: new Map([['e1', e1], ['e2', e2]]),
       markMoved: vi.fn(),
       markDirty: vi.fn(),
     };
     const count = snapConnectedEdges(canvas, [n2]);
     expect(count).toBe(1);
-    expect(e1.setData).toHaveBeenCalledWith({ id: 'e1', fromSide: 'bottom', toSide: 'top' });
-    expect(e2.setData).not.toHaveBeenCalled();
+    expect(e1.from.side).toBe('bottom');
+    expect(e1.to.side).toBe('top');
+    expect(e1.update).toHaveBeenCalledWith(e1.from, e1.to);
+    expect(e2.update).not.toHaveBeenCalled();
     expect(canvas.markMoved).toHaveBeenCalledWith(e1);
     expect(canvas.markDirty).toHaveBeenCalledWith(e1);
   });

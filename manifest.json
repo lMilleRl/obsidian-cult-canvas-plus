@@ -3,7 +3,7 @@
   "name": "Cult Canvas Fork",
   "version": "0.4.0",
   "minAppVersion": "1.15.0",
-  "description": "Fork of Cult Canvas (v0.3.1 by Saneety) with auto-snapping arrows, bidirectional frontmatter links, mobile support, gamedev presets, and JSON graph export. Needs Advanced Canvas.",
+  "description": "Fork of Cult Canvas (v0.3.1 by Saneety) with auto-snapping arrows, bidirectional scheme_links sync, mobile support, and JSON graph export. Needs Advanced Canvas.",
   "author": "Mark Kutsenosov (fork of Cult Canvas by Saneety)",
   "authorUrl": "https://github.com/Saneety/cult-canvas",
   "isDesktopOnly": false

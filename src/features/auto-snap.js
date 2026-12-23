@@ -15,6 +15,15 @@ export function getNodeBox(node) {
   return { x, y, width: Math.max(0, width), height: Math.max(0, height) };
 }
 
+export function isRealCanvasNode(node, canvas = null) {
+  const box = getNodeBox(node);
+  if (!box || box.width <= 0 || box.height <= 0) return false;
+  if (canvas && canvas.nodes && typeof canvas.nodes.has === 'function') {
+    if (!node.id || !canvas.nodes.has(node.id)) return false;
+  }
+  return true;
+}
+
 export function sideOrientation(side) {
   if (side === 'left' || side === 'right') return 'horizontal';
   if (side === 'top' || side === 'bottom') return 'vertical';
@@ -106,27 +115,30 @@ export function setEdgeSidesLockedData(data, locked) {
   return next;
 }
 
-export function shouldAutoSnapEdge(edge, autoSnapEnabled = true) {
+export function shouldAutoSnapEdge(edge, autoSnapEnabled = true, canvas = null) {
   if (!autoSnapEnabled || !edge) return false;
   if (isEdgeSidesLocked(edge)) return false;
   if (!edge.from || !edge.to || !edge.from.node || !edge.to.node) return false;
   if (edge.from.node === edge.to.node) return false;
+  if (!isRealCanvasNode(edge.from.node, canvas) || !isRealCanvasNode(edge.to.node, canvas)) return false;
   return true;
 }
 
 export function snapEdgeSides(edge, options = {}) {
-  if (!shouldAutoSnapEdge(edge, options.enabled !== false)) return false;
+  const canvas = options.canvas || null;
+  if (!shouldAutoSnapEdge(edge, options.enabled !== false, canvas)) return false;
   const prevFrom = edge.from.side;
   const prevTo = edge.to.side;
   const { fromSide, toSide } = computeAutoSides(edge.from.node, edge.to.node, prevFrom, prevTo, options);
   if (fromSide === prevFrom && toSide === prevTo) return false;
 
-  if (typeof edge.getData === 'function' && typeof edge.setData === 'function') {
+  edge.from.side = fromSide;
+  edge.to.side = toSide;
+  if (typeof edge.update === 'function') {
+    edge.update(edge.from, edge.to);
+  } else if (typeof edge.getData === 'function' && typeof edge.setData === 'function') {
     const data = edge.getData();
     edge.setData({ ...data, fromSide, toSide });
-  } else {
-    edge.from.side = fromSide;
-    edge.to.side = toSide;
   }
   if (typeof edge.updatePath === 'function') edge.updatePath();
   return true;
@@ -140,7 +152,7 @@ export function snapConnectedEdges(canvas, movedNodes = null, options = {}) {
     if (filterSet && !filterSet.has(edge.from && edge.from.node) && !filterSet.has(edge.to && edge.to.node)) {
       continue;
     }
-    if (snapEdgeSides(edge, options)) {
+    if (snapEdgeSides(edge, { ...options, canvas })) {
       if (typeof canvas.markMoved === 'function') canvas.markMoved(edge);
       if (typeof canvas.markDirty === 'function') canvas.markDirty(edge);
       updated++;

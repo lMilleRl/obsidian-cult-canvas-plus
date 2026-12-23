@@ -13,12 +13,11 @@
 ## New in Cult Canvas Fork
 
 - **Auto-snapping arrows**: When you move or resize cards, connected arrows automatically re-attach to the closest side (`top` / `right` / `bottom` / `left`) with diagonal hysteresis so arrows do not flicker near 45 degrees. Can be toggled globally in settings or locked per arrow via right-click menu or edge popup.
-- **Bidirectional frontmatter `связи` sync (strictly `.md` notes only)**: Connecting two Markdown file cards automatically adds `[[wikilinks]]` to each other's YAML frontmatter list property `связи` (preserving exact lowercase note titles, creating the property if absent, avoiding duplicates, and never touching images, PDFs, canvas files, text cards, URLs, or groups). Deleting a linked arrow removes the links only when no other linked arrow connects that pair.
-  - **Hold `Alt` while connecting** on desktop to draw an unlinked dashed arrow (with live animated dashed preview and floating `No link` badge) without touching `связи`.
+- **Bidirectional frontmatter `scheme_links` sync (strictly `.md` notes only)**: Connecting two Markdown file cards automatically records `[[scheme]]: [[from]] - [[to]]` (or `[[scheme]]: [[from]] <label> [[to]]` when the arrow has a label) in both notes' `scheme_links` YAML list property (configurable in settings). Preserves exact lowercase note titles, ignores self-links and non-`.md` files, updates entries live when arrow labels are edited, and cleans them up on deletion.
+  - **Hold `Alt` while connecting** on desktop to draw an unlinked dashed arrow (with live animated dashed preview and floating `No link` badge) without modifying `scheme_links`.
   - **Toolbar toggle (`Auto-links`)** for mobile or batch unlinked arrows.
   - **Context menu & edge popup** to link/unlink existing arrows at any time.
 - **Full Mobile Support (`isDesktopOnly: false`)**: Responsive bottom horizontal toolbar drawer with 42px+ touch targets, `touch-action: none` on drawing/bend layers, and safe clipboard fallback.
-- **Quick Gamedev Presets**: One-click starter templates from the toolbar or command palette: **Core Loop**, **Meta Loop**, **Resource Loop**, **Scene & Atmosphere Map**, and **Character Relations**.
 - **Clean JSON Graph Export**: Export the active `.canvas` to a sibling `<name>.graph.json` file with resolved `.md` paths, group membership, and edge link/lock metadata.
 
 ### Manual Installation (Fork)

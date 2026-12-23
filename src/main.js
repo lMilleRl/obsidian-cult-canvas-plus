@@ -148,7 +148,7 @@ const MOD_LABEL = IS_MAC ? '⌘' : 'Ctrl';
 // styleDefaults: element kind -> its last applied style (see styleKindOf and styleSnapshot)
 // language: interface language, a key of STRINGS
 // markerColor: a MARKER_COLORS id or a colour of one's own '#RRGGBB'; markerRecentColors: the own colours, newest first
-const DEFAULT_SETTINGS = { language: 'ru', markerColor: 'red', markerRecentColors: [], markerWidth: MARKER_WIDTH.def, shape: 'rect', minimap: true, gridDefaultApplied: false, autoSnapArrows: true, autoLinkNotes: true, linksProperty: '\u0441\u0432\u044f\u0437\u0438', styleDefaults: {} };
+const DEFAULT_SETTINGS = { language: 'ru', markerColor: 'red', markerRecentColors: [], markerWidth: MARKER_WIDTH.def, shape: 'rect', minimap: true, gridDefaultApplied: false, autoSnapArrows: true, autoLinkNotes: true, linksProperty: 'scheme_links', styleDefaults: {} };
 
 // ---------------------------------------------------------------- interface text
 
@@ -195,53 +195,18 @@ const STRINGS = {
     'settings.autoSnap': 'Auto-snap arrows', 'settings.autoSnapDesc': 'Automatically attach arrows to the closest side when cards move or resize.',
     'menu.lockSides': 'Lock arrow sides', 'menu.unlockSides': 'Unlock arrow sides (auto-snap)',
     'popup.edgeLock': 'Lock arrow sides', 'popup.edgeUnlock': 'Auto-snap arrow sides',
-    'settings.autoLink': 'Auto-link notes in frontmatter', 'settings.autoLinkDesc': 'Automatically add bidirectional wikilinks to the frontmatter property when arrows connect two Markdown notes.',
-    'settings.linksProp': 'Links property name', 'settings.linksPropDesc': 'YAML frontmatter list property used for bidirectional note links.',
+    'settings.autoLink': 'Auto-link notes in scheme_links', 'settings.autoLinkDesc': 'Automatically record bidirectional scheme links (with arrow labels) in YAML frontmatter when arrows connect two Markdown notes.',
+    'settings.linksProp': 'Scheme links property name', 'settings.linksPropDesc': 'YAML frontmatter list property used for bidirectional scheme links (default: scheme_links).',
     'toolbar.autoLinkOn': 'Auto-links: on (hold Alt to skip)', 'toolbar.autoLinkOff': 'Auto-links: off (dashed arrows)',
     'badge.unlinked': 'No link',
-    'menu.linkEdge': 'Link in links property', 'menu.unlinkEdge': 'Unlink from links property',
-    'popup.edgeLink': 'Link notes in frontmatter', 'popup.edgeUnlink': 'Unlink notes from frontmatter',
-    'notice.linked': 'Linked: {a} <-> {b}', 'notice.unlinked': 'Unlinked: {a} / {b}',
+    'menu.linkEdge': 'Link in scheme_links', 'menu.unlinkEdge': 'Unlink from scheme_links',
+    'popup.edgeLink': 'Link in scheme_links', 'popup.edgeUnlink': 'Unlink from scheme_links',
+    'notice.linked': 'scheme_links: {a} <-> {b}', 'notice.unlinked': 'Unlinked: {a} / {b}', 'notice.linkUpdated': 'scheme_links updated: {a} <-> {b}',
     'command.autoLink': 'Toggle auto-links for new arrows',
-    'toolbar.presets': 'Scheme presets', 'toolbar.exportJson': 'Export graph to JSON',
-    'command.presets': 'Open scheme presets', 'command.exportJson': 'Export canvas graph to JSON',
-    'notice.presetAdded': 'Preset added: {name}',
+    'toolbar.exportJson': 'Export graph to JSON',
+    'command.exportJson': 'Export canvas graph to JSON',
     'notice.exportedJson': 'Exported graph: {path}',
     'notice.exportFailed': 'Could not export graph JSON.',
-    'preset.panelTitle': 'Gamedev presets',
-    'preset.coreLoop.title': 'Core Loop', 'preset.coreLoop.desc': 'Action -> Challenge -> Reward -> Upgrade',
-    'preset.coreLoop.action': '**Action**\nWhat the player does every moment',
-    'preset.coreLoop.challenge': '**Challenge**\nObstacle, tension or risk',
-    'preset.coreLoop.reward': '**Reward**\nFeedback, loot or progress',
-    'preset.coreLoop.upgrade': '**Upgrade**\nNew power or ability',
-    'preset.coreLoop.e1': 'meets', 'preset.coreLoop.e2': 'earns', 'preset.coreLoop.e3': 'invests', 'preset.coreLoop.e4': 'stronger',
-    'preset.metaLoop.title': 'Meta Loop', 'preset.metaLoop.desc': 'Session -> Meta progression -> Unlock -> New goal',
-    'preset.metaLoop.session': '**Session / Run**\nCore loop play',
-    'preset.metaLoop.progress': '**Meta progression**\nCurrency, story flags, mastery',
-    'preset.metaLoop.unlock': '**Unlock / Twist**\nNew area, mechanic or lore',
-    'preset.metaLoop.goal': '**New goal**\nMotivation for next session',
-    'preset.metaLoop.e1': 'accumulates', 'preset.metaLoop.e2': 'opens', 'preset.metaLoop.e3': 'sets', 'preset.metaLoop.e4': 'drives',
-    'preset.resourceLoop.title': 'Resource Loop', 'preset.resourceLoop.desc': '+Source -> Converter -> Pool -> -Sink -> Lock',
-    'preset.resourceLoop.source': '**+ Source**\nGenerates resource',
-    'preset.resourceLoop.converter': '**Converter**\nCraft or trade',
-    'preset.resourceLoop.pool': '**Pool**\nPlayer inventory / cap',
-    'preset.resourceLoop.sink': '**- Sink**\nConsumes resource',
-    'preset.resourceLoop.lock': '**Hard Lock**\nGate or requirement',
-    'preset.resourceLoop.eConvert': 'converts', 'preset.resourceLoop.eUnlock': 'unlocks', 'preset.resourceLoop.eFeedback': 'scales',
-    'preset.sceneMap.title': 'Scene & Atmosphere Map', 'preset.sceneMap.desc': 'Scenes, transitions, hidden twist and mood',
-    'preset.sceneMap.group': 'Act / Location',
-    'preset.sceneMap.scene1': '**Scene 1: Exposition**\nEstablish mood and space',
-    'preset.sceneMap.scene2': '**Scene 2: Tension**\nDetail feels off',
-    'preset.sceneMap.scene3': '**Scene 3: Climax**\nPayoff and choice',
-    'preset.sceneMap.twist': '**Hidden twist**\nTrue context behind events',
-    'preset.sceneMap.atmosphere': 'Atmosphere note:\nLight, palette, sound, pace',
-    'preset.sceneMap.eTransition': 'leads to', 'preset.sceneMap.eEscalation': 'escalates', 'preset.sceneMap.eHint': 'foreshadows', 'preset.sceneMap.eReveal': 'reveals',
-    'preset.characterRelations.title': 'Character Relations', 'preset.characterRelations.desc': 'Protagonist, ally, antagonist and hidden motive',
-    'preset.characterRelations.protagonist': '**Protagonist**\nGoal and inner flaw',
-    'preset.characterRelations.ally': '**Ally / Mirror**\nSupport or contrast',
-    'preset.characterRelations.antagonist': '**Antagonist / Shadow**\nOpposing force',
-    'preset.characterRelations.motive': 'Hidden motive:\nWhat is left unsaid',
-    'preset.characterRelations.eTrust': 'trust / bond', 'preset.characterRelations.eConflict': 'conflict', 'preset.characterRelations.eTension': 'secret link', 'preset.characterRelations.eDrives': 'drives',
   },
   ru: {
     'color.red': 'Красный', 'color.white': 'Белый', 'color.yellow': 'Жёлтый', 'color.blue': 'Синий', 'color.green': 'Зелёный',
@@ -284,53 +249,18 @@ const STRINGS = {
     'settings.autoSnap': 'Авто-привязка стрелок', 'settings.autoSnapDesc': 'Автоматически перецеплять стрелки к ближайшей стороне карточки при перемещении и ресайзе.',
     'menu.lockSides': 'Зафиксировать стороны стрелки', 'menu.unlockSides': 'Авто-привязка сторон', 
     'popup.edgeLock': 'Зафиксировать стороны', 'popup.edgeUnlock': 'Авто-привязка сторон',
-    'settings.autoLink': 'Авто-связи в свойстве «связи»', 'settings.autoLinkDesc': 'Автоматически добавлять двусторонние [[ссылки]] в YAML-свойство при соединении двух .md-заметок стрелкой.',
-    'settings.linksProp': 'Имя свойства связей', 'settings.linksPropDesc': 'YAML-свойство списка, куда записываются двусторонние ссылки между заметками.',
+    'settings.autoLink': 'Авто-связи в scheme_links', 'settings.autoLinkDesc': 'Автоматически записывать двусторонние связи (с подписью стрелки) в YAML-свойство при соединении двух .md-заметок.',
+    'settings.linksProp': 'Имя свойства связей', 'settings.linksPropDesc': 'YAML-свойство списка, куда записываются связи со схем (по умолчанию: scheme_links).',
     'toolbar.autoLinkOn': 'Авто-связи: вкл (Alt - без связи)', 'toolbar.autoLinkOff': 'Авто-связи: выкл (пунктир)',
     'badge.unlinked': 'Без связи',
-    'menu.linkEdge': 'Привязать в «связи»', 'menu.unlinkEdge': 'Отвязать от «связи»',
-    'popup.edgeLink': 'Привязать в «связи»', 'popup.edgeUnlink': 'Отвязать от «связи»',
-    'notice.linked': 'Связи: {a} <-> {b}', 'notice.unlinked': 'Связь убрана: {a} / {b}',
-    'command.autoLink': 'Авто-связи в «связи»: вкл/выкл',
-    'toolbar.presets': 'Пресеты схем', 'toolbar.exportJson': 'Экспорт графа в JSON',
-    'command.presets': 'Открыть пресеты схем', 'command.exportJson': 'Экспорт графа доски в JSON',
-    'notice.presetAdded': 'Добавлен пресет: {name}',
+    'menu.linkEdge': 'Привязать в scheme_links', 'menu.unlinkEdge': 'Отвязать от scheme_links',
+    'popup.edgeLink': 'Привязать в scheme_links', 'popup.edgeUnlink': 'Отвязать от scheme_links',
+    'notice.linked': 'scheme_links: {a} <-> {b}', 'notice.unlinked': 'Связь убрана: {a} / {b}', 'notice.linkUpdated': 'scheme_links обновлён: {a} <-> {b}',
+    'command.autoLink': 'Авто-связи в scheme_links: вкл/выкл',
+    'toolbar.exportJson': 'Экспорт графа в JSON',
+    'command.exportJson': 'Экспорт графа доски в JSON',
     'notice.exportedJson': 'Граф сохранён: {path}',
     'notice.exportFailed': 'Не удалось экспортировать граф в JSON.',
-    'preset.panelTitle': 'Пресеты схем',
-    'preset.coreLoop.title': 'Core Loop (игровой цикл)', 'preset.coreLoop.desc': 'Действие -> Вызов -> Награда -> Усиление',
-    'preset.coreLoop.action': '**Действие**\nЧто игрок делает постоянно',
-    'preset.coreLoop.challenge': '**Вызов**\nПрепятствие, риск или бой',
-    'preset.coreLoop.reward': '**Награда**\nОтклик, ресурс или прогресс',
-    'preset.coreLoop.upgrade': '**Усиление**\nНовый навык или инструмент',
-    'preset.coreLoop.e1': 'встречает', 'preset.coreLoop.e2': 'даёт', 'preset.coreLoop.e3': 'вкладывает', 'preset.coreLoop.e4': 'усиливает',
-    'preset.metaLoop.title': 'Meta Loop (мета-цикл)', 'preset.metaLoop.desc': 'Сессия -> Мета-прогрессия -> Разблокировка -> Цель',
-    'preset.metaLoop.session': '**Сессия / Забег**\nПрохождение базового цикла',
-    'preset.metaLoop.progress': '**Мета-прогрессия**\nФлаги сюжета, валюта, опыт',
-    'preset.metaLoop.unlock': '**Разблокировка / Твист**\nНовая сцена, механика или лор',
-    'preset.metaLoop.goal': '**Новая цель**\nПричина вернуться в игру',
-    'preset.metaLoop.e1': 'копит', 'preset.metaLoop.e2': 'открывает', 'preset.metaLoop.e3': 'ставит', 'preset.metaLoop.e4': 'ведёт к',
-    'preset.resourceLoop.title': 'Поток ресурсов', 'preset.resourceLoop.desc': '+Источник -> Конвертер -> Хранилище -> -Сток -> Лок',
-    'preset.resourceLoop.source': '**+ Источник**\nОткуда приходит ресурс',
-    'preset.resourceLoop.converter': '**Конвертер**\nКрафт или обмен',
-    'preset.resourceLoop.pool': '**Хранилище**\nЛимит и запас игрока',
-    'preset.resourceLoop.sink': '**- Сток**\nКуда тратится ресурс',
-    'preset.resourceLoop.lock': '**Жёсткий лок**\nУсловие или барьер',
-    'preset.resourceLoop.eConvert': 'преобразует', 'preset.resourceLoop.eUnlock': 'снимает лок', 'preset.resourceLoop.eFeedback': 'ускоряет',
-    'preset.sceneMap.title': 'Карта сцен и атмосферы', 'preset.sceneMap.desc': 'Сцены, переходы, скрытый твист и настроение',
-    'preset.sceneMap.group': 'Акт / Локация',
-    'preset.sceneMap.scene1': '**Сцена 1: Экспозиция**\nВайб, пространство и ритм',
-    'preset.sceneMap.scene2': '**Сцена 2: Напряжение**\nСтранная деталь или сдвиг',
-    'preset.sceneMap.scene3': '**Сцена 3: Кульминация**\nРазвязка и выбор',
-    'preset.sceneMap.twist': '**Скрытый твист**\nИстинный смысл происходящего',
-    'preset.sceneMap.atmosphere': 'Атмосфера:\nСвет, палитра, звук, темп',
-    'preset.sceneMap.eTransition': 'переход', 'preset.sceneMap.eEscalation': 'нарастает', 'preset.sceneMap.eHint': 'намёк', 'preset.sceneMap.eReveal': 'раскрывает',
-    'preset.characterRelations.title': 'Связи персонажей', 'preset.characterRelations.desc': 'Протагонист, союзник, антагонист и скрытый мотив',
-    'preset.characterRelations.protagonist': '**Протагонист**\nЦель и внутренняя трещина',
-    'preset.characterRelations.ally': '**Союзник / Зеркало**\nПоддержка или контраст',
-    'preset.characterRelations.antagonist': '**Антагонист / Тень**\nПротивостояние',
-    'preset.characterRelations.motive': 'Скрытый мотив:\nО чём персонажи молчат',
-    'preset.characterRelations.eTrust': 'доверие', 'preset.characterRelations.eConflict': 'конфликт', 'preset.characterRelations.eTension': 'тайная связь', 'preset.characterRelations.eDrives': 'движет',
   },
 };
 // The names the language list shows, each in its own language.
@@ -1283,7 +1213,9 @@ class Board {
     this.lastPointerClient = null;
     this.pendingUnlinkedEdge = false;
     this.linkToastTimer = null;
-    this.presetsOpen = false;
+    this.edgeSyncSnapshot = null;
+    this.edgeSyncTimer = null;
+    this.edgeSyncQueue = Promise.resolve();
     this.styleSnaps = new Map();
     this.lastSelection = new Set(this.canvas.selection); // to see which cards a selection change left
     this.bend = null; // a bend point being dragged
@@ -1292,6 +1224,7 @@ class Board {
     this.patchCanvas();
     this.plugin.patchEdgeProto(this.canvas.edges && this.canvas.edges.values().next().value);
     this.decorateAll();
+    this.resetEdgeSyncSnapshot();
     this.snapshotSelection();
     this.renderPopup();
     this.syncAdvancedCanvasHint();
@@ -1338,38 +1271,10 @@ class Board {
     this.autoLinkButton = this.toolbarEl.createDiv({ cls: 'gb-tool gb-autolink-toggle', attr: { 'data-tool': 'autolink' } });
     this.autoLinkButton.addEventListener('click', () => this.plugin.toggleAutoLinkMode());
 
-    this.presetsButton = this.toolbarEl.createDiv({ cls: 'gb-tool', attr: { 'data-tool': 'presets' } });
-    obsidian.setIcon(this.presetsButton, pickIcon(['layout-template', 'sparkles', 'layout-grid']));
-    this.setTooltip(this.presetsButton, t('toolbar.presets'));
-    this.presetsButton.addEventListener('click', (e) => {
-      e.stopPropagation();
-      this.togglePresetPanel();
-    });
-
     this.exportButton = this.toolbarEl.createDiv({ cls: 'gb-tool', attr: { 'data-tool': 'export-json' } });
     obsidian.setIcon(this.exportButton, pickIcon(['file-json', 'file-code', 'download']));
     this.setTooltip(this.exportButton, t('toolbar.exportJson'));
     this.exportButton.addEventListener('click', () => { void this.exportGraphJson(); });
-
-    this.presetPanel = w.createDiv({ cls: 'gb-ui gb-panel gb-preset-panel' });
-    this.presetPanel.createDiv({ cls: 'gb-panel-head' }).createSpan({ text: t('preset.panelTitle') });
-    for (const preset of FORK_FEATURES.presets.PRESET_LIST) {
-      const item = this.presetPanel.createDiv({ cls: 'gb-preset-item', attr: { 'data-preset': preset.id } });
-      const iconWrap = item.createDiv({ cls: 'gb-preset-icon' });
-      obsidian.setIcon(iconWrap, pickIcon([preset.icon.toLowerCase(), preset.fallbackIcon || 'layout-grid', 'shapes']));
-      const body = item.createDiv({ cls: 'gb-preset-body' });
-      body.createDiv({ cls: 'gb-preset-title', text: t(preset.titleKey) });
-      body.createDiv({ cls: 'gb-preset-desc', text: t(preset.descKey) });
-      item.addEventListener('click', () => this.insertPreset(preset.id));
-    }
-    const closePresets = (e) => {
-      if (!this.presetsOpen) return;
-      if (this.presetPanel && this.presetPanel.contains(e.target)) return;
-      if (this.presetsButton && this.presetsButton.contains(e.target)) return;
-      this.togglePresetPanel(false);
-    };
-    w.addEventListener('pointerdown', closePresets, true);
-    this.restorers.push(() => w.removeEventListener('pointerdown', closePresets, true));
 
     this.unlinkedBadgeEl = w.createDiv({ cls: 'gb-unlinked-badge' });
     const badgeIcon = this.unlinkedBadgeEl.createSpan({ cls: 'gb-unlinked-badge-icon' });
@@ -1402,7 +1307,8 @@ class Board {
       this.connectingArrow = false;
       this.altConnecting = false;
       this.syncConnectingVisual();
-      window.setTimeout(() => { this.pendingUnlinkedEdge = false; }, 120);
+      this.scheduleEdgeLinkSync(60);
+      window.setTimeout(() => { this.pendingUnlinkedEdge = false; }, 250);
     };
     w.addEventListener('pointerdown', onConnDown, true);
     w.addEventListener('pointermove', onConnMove, true);
@@ -1532,7 +1438,8 @@ class Board {
     for (const restore of this.restorers.splice(0)) restore();
     if (this.canvas.menu && this.canvas.menu.menuEl) this.clearPopup(this.canvas.menu.menuEl);
     if (this.linkToastTimer) { window.clearTimeout(this.linkToastTimer); this.linkToastTimer = null; }
-    for (const el of [this.overlayEl, this.toolbarEl, this.markerPanel, this.shapePanel, this.navEl, this.acHintEl, this.unlinkedBadgeEl, this.linkToastEl, this.presetPanel]) el && el.remove();
+    if (this.edgeSyncTimer) { window.clearTimeout(this.edgeSyncTimer); this.edgeSyncTimer = null; }
+    for (const el of [this.overlayEl, this.toolbarEl, this.markerPanel, this.shapePanel, this.navEl, this.acHintEl, this.unlinkedBadgeEl, this.linkToastEl]) el && el.remove();
     const w = this.canvas.wrapperEl;
     w.removeClass('gb-board', 'gb-space');
     delete w.dataset.gbTool;
@@ -2024,7 +1931,7 @@ class Board {
       this.patch(this.canvas, 'removeEdge', (original, board) => function (edge, ...args) {
         const res = original.call(this, edge, ...args);
         if (edge && !board.importing) {
-          void board.syncEdgeRemovedLinks(edge);
+          board.scheduleEdgeLinkSync(40);
         }
         return res;
       });
@@ -2033,6 +1940,7 @@ class Board {
     this.patch(this.canvas, 'requestSave', (original, board) => function (...args) {
       const r = original.apply(this, args);
       board.scheduleStyleCheck();
+      if (!board.importing) board.scheduleEdgeLinkSync(80);
       return r;
     });
   }
@@ -2288,7 +2196,8 @@ class Board {
   }
 
   snapEdgesFor(nodes = null) {
-    if (this.importing || !this.plugin.settings.autoSnapArrows) return 0;
+    const w = this.canvas && this.canvas.wrapperEl;
+    if (this.importing || this.connectingArrow || (w && w.hasClass('is-connecting')) || !this.plugin.settings.autoSnapArrows) return 0;
     return FORK_FEATURES.autoSnap.snapConnectedEdges(this.canvas, nodes, {
       enabled: this.plugin.settings.autoSnapArrows,
     });
@@ -2358,10 +2267,47 @@ class Board {
     }, 2200);
   }
 
-  async syncEdgeCreatedLinks(edge, forceUnlinked = false) {
-    try {
-      const propName = this.plugin.settings.linksProperty || FORK_FEATURES.frontmatterLinks.DEFAULT_LINKS_PROPERTY;
-      if (forceUnlinked) {
+  getSchemeName() {
+    return FORK_FEATURES.frontmatterLinks.getSchemeBasename(this.view && this.view.file);
+  }
+
+  resetEdgeSyncSnapshot() {
+    const scheme = this.getSchemeName();
+    this.edgeSyncSnapshot = FORK_FEATURES.frontmatterLinks.buildEdgeSnapshotMap(
+      this.canvas,
+      this.plugin.app.vault,
+      scheme
+    );
+  }
+
+  scheduleEdgeLinkSync(delay = 80) {
+    if (this.destroyed || this.importing) return;
+    if (this.edgeSyncTimer) window.clearTimeout(this.edgeSyncTimer);
+    this.edgeSyncTimer = window.setTimeout(() => {
+      this.edgeSyncTimer = null;
+      this.edgeSyncQueue = this.edgeSyncQueue
+        .then(() => this.runEdgeLinkSync())
+        .catch((err) => console.error('Cult Canvas Fork: frontmatter link sync failed', err));
+    }, delay);
+  }
+
+  async runEdgeLinkSync() {
+    const w = this.canvas && this.canvas.wrapperEl;
+    if (this.destroyed || this.importing || this.connectingArrow || (w && w.hasClass('is-connecting'))) return;
+    const scheme = this.getSchemeName();
+    if (!scheme) return;
+    if (!this.edgeSyncSnapshot) {
+      this.resetEdgeSyncSnapshot();
+      return;
+    }
+
+    let markedUnlinked = false;
+    if (this.pendingUnlinkedEdge || !this.plugin.settings.autoLinkNotes || this.plugin.altDown) {
+      for (const edge of this.canvas.edges.values()) {
+        if (!edge || !edge.id || this.edgeSyncSnapshot.has(edge.id)) continue;
+        if (FORK_FEATURES.frontmatterLinks.isUnlinkedEdge(edge)) continue;
+        const pair = FORK_FEATURES.frontmatterLinks.getEdgeMarkdownPair(edge, this.plugin.app.vault, this.canvas);
+        if (!pair) continue;
         if (typeof edge.getData === 'function' && typeof edge.setData === 'function') {
           edge.setData(FORK_FEATURES.frontmatterLinks.setEdgeUnlinkedData(edge.getData(), true));
         } else {
@@ -2369,80 +2315,48 @@ class Board {
         }
         this.plugin.decorateEdge(edge);
         this.canvas.markDirty(edge);
+        markedUnlinked = true;
+      }
+      if (markedUnlinked) {
+        this.pendingUnlinkedEdge = false;
         this.canvas.requestSave();
-        return;
       }
-      const res = await FORK_FEATURES.frontmatterLinks.handleEdgeCreatedLink(this.plugin.app, edge, {
-        unlinked: false,
-        propName,
-      });
-      if (res && res.synced && res.pair) {
-        this.showLinkToast(t('notice.linked', { a: res.pair.fromFile.basename, b: res.pair.toFile.basename }));
-      }
-    } catch (err) {
-      console.error('Cult Canvas Fork: failed to sync frontmatter links on create', err);
     }
-  }
 
-  async syncEdgeRemovedLinks(edge) {
-    try {
-      const propName = this.plugin.settings.linksProperty || FORK_FEATURES.frontmatterLinks.DEFAULT_LINKS_PROPERTY;
-      const res = await FORK_FEATURES.frontmatterLinks.handleEdgeRemovedLink(this.plugin.app, this.canvas, edge, propName);
-      if (res && res.removed && res.pair) {
-        this.showLinkToast(t('notice.unlinked', { a: res.pair.fromFile.basename, b: res.pair.toFile.basename }));
-      }
-    } catch (err) {
-      console.error('Cult Canvas Fork: failed to sync frontmatter links on remove', err);
-    }
+    const nextSnap = FORK_FEATURES.frontmatterLinks.buildEdgeSnapshotMap(
+      this.canvas,
+      this.plugin.app.vault,
+      scheme
+    );
+    const ops = FORK_FEATURES.frontmatterLinks.diffEdgeSnapshots(this.edgeSyncSnapshot, nextSnap);
+    this.edgeSyncSnapshot = nextSnap;
+    if (!ops.length) return;
+
+    const propName = this.plugin.settings.linksProperty || FORK_FEATURES.frontmatterLinks.DEFAULT_LINKS_PROPERTY;
+    const applied = await FORK_FEATURES.frontmatterLinks.applyFrontmatterLinkOps(this.plugin.app, ops, propName);
+    if (!applied.length) return;
+    const last = applied[applied.length - 1];
+    const key = last.type === 'remove' ? 'notice.unlinked' : last.type === 'replace' ? 'notice.linkUpdated' : 'notice.linked';
+    this.showLinkToast(t(key, { a: last.fromName, b: last.toName }));
   }
 
   async toggleEdgesLink(edges) {
     if (!edges || !edges.length) return;
-    const propName = this.plugin.settings.linksProperty || FORK_FEATURES.frontmatterLinks.DEFAULT_LINKS_PROPERTY;
+    const allUnlinked = edges.every((e) => FORK_FEATURES.frontmatterLinks.isUnlinkedEdge(e));
+    const nextUnlinked = !allUnlinked;
     this.canvas.pushHistory(this.canvas.getData());
-    let lastNotice = '';
     for (const edge of edges) {
-      const res = await FORK_FEATURES.frontmatterLinks.toggleEdgeLinkState(this.plugin.app, this.canvas, edge, propName);
+      if (typeof edge.getData === 'function' && typeof edge.setData === 'function') {
+        edge.setData(FORK_FEATURES.frontmatterLinks.setEdgeUnlinkedData(edge.getData(), nextUnlinked));
+      } else {
+        edge.unknownData = FORK_FEATURES.frontmatterLinks.setEdgeUnlinkedData(edge.unknownData, nextUnlinked);
+      }
       this.plugin.decorateEdge(edge);
       this.canvas.markDirty(edge);
-      if (res && res.synced && res.pair) {
-        lastNotice = t(res.unlinked ? 'notice.unlinked' : 'notice.linked', {
-          a: res.pair.fromFile.basename,
-          b: res.pair.toFile.basename,
-        });
-      }
     }
     this.canvas.requestSave();
     this.renderPopup(true);
-    if (lastNotice) this.showLinkToast(lastNotice);
-  }
-
-  togglePresetPanel(force = null) {
-    this.presetsOpen = force === null ? !this.presetsOpen : Boolean(force);
-    if (this.presetsButton) this.presetsButton.toggleClass('is-active', this.presetsOpen);
-    if (this.presetPanel && this.presetsButton) {
-      this.placePanel(this.presetPanel, this.presetsButton, this.presetsOpen);
-    }
-  }
-
-  insertPreset(presetId) {
-    if (this.canvas.readonly) return;
-    const center = {
-      x: Number.isFinite(this.canvas.tx) ? this.canvas.tx : 0,
-      y: Number.isFinite(this.canvas.ty) ? this.canvas.ty : 0,
-    };
-    const preset = FORK_FEATURES.presets.buildPreset(presetId, center, (k) => t(k));
-    const current = this.canvas.getData();
-    this.canvas.pushHistory(current);
-    const nextData = {
-      nodes: [...(current.nodes || []), ...preset.nodes],
-      edges: [...(current.edges || []), ...preset.edges],
-    };
-    this.canvas.importData(nextData, true);
-    this.canvas.requestSave();
-    this.togglePresetPanel(false);
-    const meta = FORK_FEATURES.presets.PRESET_LIST.find((p) => p.id === presetId);
-    this.showLinkToast(t('notice.presetAdded', { name: meta ? t(meta.titleKey) : presetId }));
+    this.scheduleEdgeLinkSync(10);
   }
 
   async exportGraphJson() {
@@ -2600,7 +2514,7 @@ class Board {
     if (this.importing || this.destroyed) return;
     window.clearTimeout(this.styleTimer);
     this.styleTimer = 0;
-    queueMicrotask(() => { if (!this.destroyed) this.snapshotSelection(); });
+    queueMicrotask(() => { if (!this.destroyed) { this.snapshotSelection(); this.resetEdgeSyncSnapshot(); } });
   }
 
   // preview: the arrow is still being dragged out, it only has to look right; the final pass comes on release.
@@ -3322,6 +3236,9 @@ class CultCanvasPlugin extends obsidian.Plugin {
     this.settings.markerColor = markerColorSetting(this.settings.markerColor) || DEFAULT_SETTINGS.markerColor;
     this.settings.markerRecentColors = addRecentColor(this.settings.markerRecentColors, null);
     this.settings.styleDefaults = { ...(this.settings.styleDefaults || {}) };
+    if (!this.settings.linksProperty || FORK_FEATURES.frontmatterLinks.LEGACY_LINKS_PROPERTIES.includes(this.settings.linksProperty)) {
+      this.settings.linksProperty = FORK_FEATURES.frontmatterLinks.DEFAULT_LINKS_PROPERTY;
+    }
     if (!STRINGS[this.settings.language]) this.settings.language = DEFAULT_SETTINGS.language;
     setLanguage(this.settings.language);
     this.boards = new Map(); // canvas -> Board
@@ -3339,7 +3256,7 @@ class CultCanvasPlugin extends obsidian.Plugin {
       if (node && node.isEditing) void this.styleEditor(node);
       if (board(canvas)) board(canvas).scheduleStyleCheck();
     });
-    on('advanced-canvas:edge-changed', (canvas, edge) => this.onEdgeChanged(canvas, edge));
+    on('advanced-canvas:edge-changed', (canvas, edge) => { this.onEdgeChanged(canvas, edge); const b = board(canvas); if (b && !b.importing) b.scheduleEdgeLinkSync(120); });
     on('advanced-canvas:edge-added', (canvas, edge) => { this.patchEdgeProto(edge); this.decorateEdge(edge); });
     on('advanced-canvas:node-added', (canvas, node) => { if (board(canvas)) this.decorate(node); });
     // New elements get the last style of their kind once their creator has finished filling them in.
@@ -3350,13 +3267,16 @@ class CultCanvasPlugin extends obsidian.Plugin {
     on('advanced-canvas:edge-created', (canvas, edge) => {
       const b = board(canvas);
       if (b && !b.importing) {
-        const unlinked = b.consumeUnlinkedCreationFlag();
         b.applyDefaultEdgeStyle(edge);
-        if (this.settings.autoSnapArrows && FORK_FEATURES.autoSnap.snapEdgeSides(edge, { enabled: true })) {
-          canvas.markMoved(edge);
-          canvas.markDirty(edge);
+        if (b.isUnlinkedCreationActive() && !FORK_FEATURES.frontmatterLinks.isUnlinkedEdge(edge)) {
+          if (typeof edge.getData === 'function' && typeof edge.setData === 'function') {
+            edge.setData(FORK_FEATURES.frontmatterLinks.setEdgeUnlinkedData(edge.getData(), true));
+          } else {
+            edge.unknownData = FORK_FEATURES.frontmatterLinks.setEdgeUnlinkedData(edge.unknownData, true);
+          }
+          this.decorateEdge(edge);
         }
-        void b.syncEdgeCreatedLinks(edge, unlinked);
+        b.scheduleEdgeLinkSync(100);
       }
     });
     on('canvas:node-menu', (menu, node) => { const b = node && board(node.canvas); if (b) b.decorateMenu(menu, 'node'); });
@@ -3378,7 +3298,7 @@ class CultCanvasPlugin extends obsidian.Plugin {
       this.dirtyBoard(canvas);
     });
     on('advanced-canvas:viewport-changed:after', (canvas) => this.dirtyBoard(canvas));
-    on('advanced-canvas:data-loaded:after', (canvas) => { const b = this.boards.get(canvas); if (b) { b.decorateAll(); b.requestRender(); } });
+    on('advanced-canvas:data-loaded:after', (canvas) => { const b = this.boards.get(canvas); if (b) { b.decorateAll(); b.resetEdgeSyncSnapshot(); b.requestRender(); } });
     on('advanced-canvas:canvas-changed', () => this.attachAll());
     // A marker line touches the edges of its box, where Canvas puts arrow dots and resize handles:
     // hide the dots always and the handles until the line is selected, so a drag on the line moves it.
@@ -3457,16 +3377,6 @@ class CultCanvasPlugin extends obsidian.Plugin {
         const b = this.activeBoard();
         if (!b) return false;
         if (!checking) void this.toggleAutoLinkMode();
-        return true;
-      },
-    });
-    this.addCommand({
-      id: 'open-scheme-presets',
-      name: t('command.presets'),
-      checkCallback: (checking) => {
-        const b = this.activeBoard();
-        if (!b) return false;
-        if (!checking) b.togglePresetPanel(true);
         return true;
       },
     });
