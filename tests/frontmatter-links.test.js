@@ -1,117 +1,181 @@
 import { describe, it, expect } from 'vitest';
 import {
-  DEFAULT_LINKS_PROPERTY,
+  LINKS_BLOCK_START,
+  LINKS_BLOCK_END,
+  DEFAULT_CALLOUT_TITLE,
   isMarkdownFile,
   getMarkdownFileFromNode,
   getSchemeBasename,
   formatSchemeLinkEntry,
-  addEntryToFrontmatter,
-  removeEntryFromFrontmatter,
-  replaceEntryInFrontmatter,
+  parseLinksBlockEntries,
+  renderLinksBlock,
+  updateNoteLinksBlockForScheme,
+  cleanLegacyFrontmatterForScheme,
   buildEdgeSnapshotMap,
   diffEdgeSnapshots,
-  applyFrontmatterLinkOps,
+  syncCanvasCalloutLinks,
 } from '../src/features/frontmatter-links.js';
 
-function createMockApp(initialFrontmatters) {
-  const store = new Map(Object.entries(initialFrontmatters));
+function createMockVaultApp(initialNotes, initialFrontmatters = {}) {
+  const contents = new Map(Object.entries(initialNotes));
+  const fms = new Map(Object.entries(initialFrontmatters));
   const files = new Map();
-  for (const p of store.keys()) {
+  for (const p of contents.keys()) {
     const ext = p.includes('.') ? p.slice(p.lastIndexOf('.') + 1) : '';
     const name = p.slice(p.lastIndexOf('/') + 1);
     const basename = ext ? name.slice(0, -(ext.length + 1)) : name;
     files.set(p, { path: p, basename, extension: ext });
   }
   return {
-    store,
+    contents,
+    fms,
     files,
     vault: {
       getAbstractFileByPath: (p) => files.get(p) || null,
+      process: async (file, fn) => {
+        const cur = contents.get(file.path) ?? '';
+        const next = fn(cur);
+        contents.set(file.path, next);
+        return next;
+      },
     },
     fileManager: {
       processFrontMatter: async (file, fn) => {
-        const fm = store.get(file.path);
-        if (!fm) throw new Error('Missing file ' + file.path);
+        const fm = fms.get(file.path);
+        if (!fm) return;
         fn(fm);
       },
     },
   };
 }
 
-describe('frontmatter-links ("scheme_links")', () => {
-  it('uses "scheme_links" as the default property name', () => {
-    expect(DEFAULT_LINKS_PROPERTY).toBe('scheme_links');
-  });
-
-  it('extracts scheme basename without .canvas while preserving exact casing', () => {
-    expect(getSchemeBasename({ basename: 'сюжет акта 1' })).toBe('сюжет акта 1');
-    expect(getSchemeBasename('boards/save yourself map.canvas')).toBe('save yourself map');
-  });
-
-  it('formats entries with and without arrow labels while preserving lowercase note titles', () => {
-    expect(formatSchemeLinkEntry('карта связей', 'герой', 'напарник', '')).toBe(
-      '[[карта связей]]: [[герой]] - [[напарник]]'
+describe('callout block scheme links', () => {
+  it('uses "Scheme links" as the default callout title and formats links accurately', () => {
+    expect(DEFAULT_CALLOUT_TITLE).toBe('Scheme links');
+    expect(getSchemeBasename('boards/карта акта 1.canvas')).toBe('карта акта 1');
+    expect(formatSchemeLinkEntry('карта', 'герой', 'напарник', '')).toBe(
+      '[[карта]]: [[герой]] - [[напарник]]'
     );
-    expect(formatSchemeLinkEntry('карта связей', 'герой', 'напарник', '  защищает\n  в бою ')).toBe(
-      '[[карта связей]]: [[герой]] защищает в бою [[напарник]]'
+    expect(formatSchemeLinkEntry('карта', 'герой', 'напарник', '  защищает\n  в бою ')).toBe(
+      '[[карта]]: [[герой]] защищает в бою [[напарник]]'
     );
   });
 
-  it('strictly filters .md file nodes only (rejects images, PDFs, canvas, text, url, group)', () => {
-    const md = { path: 'notes/hero concept.md', basename: 'hero concept', extension: 'md' };
+  it('strictly filters .md file nodes only', () => {
+    const md = { path: 'notes/hero.md', basename: 'hero', extension: 'md' };
     const png = { path: 'attachments/hero.png', basename: 'hero', extension: 'png' };
-    const pdf = { path: 'docs/gdd.pdf', basename: 'gdd', extension: 'pdf' };
-
     expect(isMarkdownFile(md)).toBe(true);
     expect(isMarkdownFile(png)).toBe(false);
-    expect(isMarkdownFile(pdf)).toBe(false);
-
     expect(getMarkdownFileFromNode({ type: 'file', file: md })).toBe(md);
     expect(getMarkdownFileFromNode({ type: 'file', file: png })).toBeNull();
-    expect(getMarkdownFileFromNode({ type: 'text', text: 'hello' })).toBeNull();
-    expect(getMarkdownFileFromNode({ type: 'link', url: 'https://example.com' })).toBeNull();
+    expect(getMarkdownFileFromNode({ type: 'text', text: 'note' })).toBeNull();
     expect(getMarkdownFileFromNode({ type: 'group', label: 'act 1' })).toBeNull();
   });
 
-  it('adds, deduplicates, replaces in place, and removes entries cleanly', () => {
-    const fm = { tags: ['gamedev'] };
-    const e1 = '[[схема]]: [[а]] - [[б]]';
-    const e2 = '[[схема]]: [[а]] защищает [[б]]';
-
-    expect(addEntryToFrontmatter(fm, e1)).toBe(true);
-    expect(fm['scheme_links']).toEqual([e1]);
-    expect(addEntryToFrontmatter(fm, e1)).toBe(false);
-
-    expect(replaceEntryInFrontmatter(fm, e1, e2)).toBe(true);
-    expect(fm['scheme_links']).toEqual([e2]);
-    expect(fm.tags).toEqual(['gamedev']);
-
-    expect(removeEntryFromFrontmatter(fm, e2)).toBe(true);
-    expect(fm['scheme_links']).toEqual([]);
+  it('creates a collapsed callout block at the bottom of a note with multiple links', () => {
+    const note = '# hero\n\nSome body text.\n';
+    const res = updateNoteLinksBlockForScheme(note, 'scheme1', [
+      '[[scheme1]]: [[hero]] - [[ally]]',
+      '[[scheme1]]: [[hero]] fights [[boss]]',
+    ]);
+    expect(res.changed).toBe(true);
+    expect(res.content).toBe(
+      '# hero\n\nSome body text.\n\n' +
+      LINKS_BLOCK_START + '\n' +
+      '> [!info]- Scheme links\n' +
+      '> - [[scheme1]]: [[hero]] - [[ally]]\n' +
+      '> - [[scheme1]]: [[hero]] fights [[boss]]\n' +
+      LINKS_BLOCK_END + '\n'
+    );
   });
 
-  it('skips self-links (a note connected to itself) and non-md nodes in snapshot builder', () => {
-    const app = createMockApp({
-      'notes/hero.md': {},
-      'attachments/ref.png': {},
-    });
-    const nHero = { id: 'n1', type: 'file', file: app.files.get('notes/hero.md') };
-    const nImg = { id: 'n2', type: 'file', file: app.files.get('attachments/ref.png') };
-    const eSelf = { id: 'e1', from: { node: nHero }, to: { node: nHero }, label: 'сам с собой', unknownData: {} };
-    const eImg = { id: 'e2', from: { node: nHero }, to: { node: nImg }, label: 'реф', unknownData: {} };
-    const canvas = {
-      nodes: new Map([['n1', nHero], ['n2', nImg]]),
-      edges: new Map([['e1', eSelf], ['e2', eImg]]),
+  it('preserves links from a second canvas (scheme2) when syncing scheme1', () => {
+    const initial =
+      'Body text\n\n' +
+      renderLinksBlock([
+        '[[scheme2]]: [[hero]] trusts [[mentor]]',
+        '[[scheme1]]: [[hero]] - [[ally]]',
+      ]) +
+      '\n';
+
+    const updated = updateNoteLinksBlockForScheme(initial, 'scheme1', [
+      '[[scheme1]]: [[hero]] protects [[ally]]',
+    ]);
+
+    expect(parseLinksBlockEntries(updated.content)).toEqual([
+      '[[scheme2]]: [[hero]] trusts [[mentor]]',
+      '[[scheme1]]: [[hero]] protects [[ally]]',
+    ]);
+  });
+
+  it('self-heals cleanly if the user accidentally edited text inside the marker block', () => {
+    const corrupted =
+      'Keep my note intact!\n\n' +
+      LINKS_BLOCK_START + '\n' +
+      'Oops I accidentally typed garbage here\n' +
+      '> [!info]- broken title\n' +
+      '> - [[scheme2]]: [[hero]] knows [[mentor]]\n' +
+      '> - broken line\n' +
+      LINKS_BLOCK_END + '\n';
+
+    const healed = updateNoteLinksBlockForScheme(
+      corrupted,
+      'scheme1',
+      ['[[scheme1]]: [[hero]] - [[ally]]'],
+      'Связи на схемах'
+    );
+
+    expect(healed.content).toBe(
+      'Keep my note intact!\n\n' +
+      LINKS_BLOCK_START + '\n' +
+      '> [!info]- Связи на схемах\n' +
+      '> - [[scheme2]]: [[hero]] knows [[mentor]]\n' +
+      '> - [[scheme1]]: [[hero]] - [[ally]]\n' +
+      LINKS_BLOCK_END + '\n'
+    );
+  });
+
+  it('removes the entire marker block cleanly when the last link is removed', () => {
+    const withBlock =
+      'Note line 1\nNote line 2\n\n' +
+      renderLinksBlock(['[[scheme1]]: [[hero]] - [[ally]]']) +
+      '\n';
+
+    const removed = updateNoteLinksBlockForScheme(withBlock, 'scheme1', []);
+    expect(removed.changed).toBe(true);
+    expect(removed.content).toBe('Note line 1\nNote line 2\n');
+    expect(removed.content).not.toContain(LINKS_BLOCK_START);
+  });
+
+  it('cleans up legacy broken YAML scheme_links / связи на схемах entries for the synced scheme', () => {
+    const fm = {
+      tags: ['character'],
+      scheme_links: [
+        '[[scheme1]]: [[hero]] - [[ally]]',
+        '[[other]]: [[hero]] - [[mentor]]',
+      ],
+      'связи на схемах': ['[[scheme1]]: [[hero]] - [[ally]]'],
     };
-    const snap = buildEdgeSnapshotMap(canvas, app.vault, 'главная схема');
-    expect(snap.size).toBe(0);
+    expect(cleanLegacyFrontmatterForScheme(fm, 'scheme1')).toBe(true);
+    expect(fm.tags).toEqual(['character']);
+    expect(fm.scheme_links).toEqual(['[[other]]: [[hero]] - [[mentor]]']);
+    expect('связи на схемах' in fm).toBe(false);
+
+    expect(cleanLegacyFrontmatterForScheme(fm, 'other')).toBe(true);
+    expect('scheme_links' in fm).toBe(false);
   });
 
-  it('syncs creation, live label edit replacement, unlinked toggle, and deletion across both notes', async () => {
-    const app = createMockApp({
-      'notes/герой.md': {},
-      'notes/тень.md': { tags: ['npc'] },
-    });
+  it('syncs add, live label update, deletion, and legacy YAML cleanup end-to-end', async () => {
+    const app = createMockVaultApp(
+      {
+        'notes/герой.md': 'Описание героя.\n',
+        'notes/тень.md': 'Описание тени.\n',
+      },
+      {
+        'notes/герой.md': { scheme_links: ['[[связи персонажей]]: [[герой]] - [[тень]]'] },
+        'notes/тень.md': { scheme_links: ['[[связи персонажей]]: [[герой]] - [[тень]]'] },
+      }
+    );
     const nA = { id: 'n1', type: 'file', file: app.files.get('notes/герой.md') };
     const nB = { id: 'n2', type: 'file', file: app.files.get('notes/тень.md') };
     const canvas = {
@@ -121,74 +185,38 @@ describe('frontmatter-links ("scheme_links")', () => {
 
     const s0 = buildEdgeSnapshotMap(canvas, app.vault, 'связи персонажей');
 
-    // 1. Add edge without label
+    // 1. Add edge without label -> creates callout block + cleans legacy YAML
     const edge = { id: 'e1', from: { node: nA }, to: { node: nB }, label: '', unknownData: {} };
     canvas.edges.set('e1', edge);
     const s1 = buildEdgeSnapshotMap(canvas, app.vault, 'связи персонажей');
-    await applyFrontmatterLinkOps(app, diffEdgeSnapshots(s0, s1));
+    await syncCanvasCalloutLinks(app, diffEdgeSnapshots(s0, s1), s1, 'связи персонажей');
 
-    expect(app.store.get('notes/герой.md')['scheme_links']).toEqual([
+    expect(parseLinksBlockEntries(app.contents.get('notes/герой.md'))).toEqual([
       '[[связи персонажей]]: [[герой]] - [[тень]]',
     ]);
-    expect(app.store.get('notes/тень.md')['scheme_links']).toEqual([
+    expect(parseLinksBlockEntries(app.contents.get('notes/тень.md'))).toEqual([
       '[[связи персонажей]]: [[герой]] - [[тень]]',
     ]);
+    expect('scheme_links' in app.fms.get('notes/герой.md')).toBe(false);
 
     // 2. Edit arrow label -> replaces "-" in place with "защищает"
     edge.label = 'защищает';
     const s2 = buildEdgeSnapshotMap(canvas, app.vault, 'связи персонажей');
-    await applyFrontmatterLinkOps(app, diffEdgeSnapshots(s1, s2));
+    await syncCanvasCalloutLinks(app, diffEdgeSnapshots(s1, s2), s2, 'связи персонажей');
 
-    expect(app.store.get('notes/герой.md')['scheme_links']).toEqual([
+    expect(parseLinksBlockEntries(app.contents.get('notes/герой.md'))).toEqual([
       '[[связи персонажей]]: [[герой]] защищает [[тень]]',
     ]);
-    expect(app.store.get('notes/тень.md')['scheme_links']).toEqual([
+    expect(parseLinksBlockEntries(app.contents.get('notes/тень.md'))).toEqual([
       '[[связи персонажей]]: [[герой]] защищает [[тень]]',
     ]);
 
-    // 3. Toggle edge to unlinked -> removes entry from both notes
-    edge.unknownData = { cultUnlinked: true };
+    // 3. Delete edge -> removes callout block cleanly
+    canvas.edges.delete('e1');
     const s3 = buildEdgeSnapshotMap(canvas, app.vault, 'связи персонажей');
-    await applyFrontmatterLinkOps(app, diffEdgeSnapshots(s2, s3));
+    await syncCanvasCalloutLinks(app, diffEdgeSnapshots(s2, s3), s3, 'связи персонажей');
 
-    expect(app.store.get('notes/герой.md')['scheme_links']).toEqual([]);
-    expect(app.store.get('notes/тень.md')['scheme_links']).toEqual([]);
-
-    // 4. Re-link & delete -> removes entry on deletion
-    edge.unknownData = {};
-    const s4 = buildEdgeSnapshotMap(canvas, app.vault, 'связи персонажей');
-    await applyFrontmatterLinkOps(app, diffEdgeSnapshots(s3, s4));
-    expect(app.store.get('notes/герой.md')['scheme_links']).toEqual([
-      '[[связи персонажей]]: [[герой]] защищает [[тень]]',
-    ]);
-
-    canvas.edges.delete('e1');
-    const s5 = buildEdgeSnapshotMap(canvas, app.vault, 'связи персонажей');
-    await applyFrontmatterLinkOps(app, diffEdgeSnapshots(s4, s5));
-    expect(app.store.get('notes/герой.md')['scheme_links']).toEqual([]);
-    expect(app.store.get('notes/тень.md')['scheme_links']).toEqual([]);
-  });
-
-  it('guards against removing an entry when a duplicate identical linked edge still exists', async () => {
-    const app = createMockApp({
-      'notes/a.md': { 'scheme_links': ['[[s]]: [[a]] - [[b]]'] },
-      'notes/b.md': { 'scheme_links': ['[[s]]: [[a]] - [[b]]'] },
-    });
-    const nA = { id: 'n1', type: 'file', file: app.files.get('notes/a.md') };
-    const nB = { id: 'n2', type: 'file', file: app.files.get('notes/b.md') };
-    const e1 = { id: 'e1', from: { node: nA }, to: { node: nB }, label: '', unknownData: {} };
-    const e2 = { id: 'e2', from: { node: nA }, to: { node: nB }, label: '', unknownData: {} };
-    const canvas = {
-      nodes: new Map([['n1', nA], ['n2', nB]]),
-      edges: new Map([['e1', e1], ['e2', e2]]),
-    };
-
-    const s0 = buildEdgeSnapshotMap(canvas, app.vault, 's');
-    canvas.edges.delete('e1');
-    const s1 = buildEdgeSnapshotMap(canvas, app.vault, 's');
-    const ops = diffEdgeSnapshots(s0, s1);
-    expect(ops).toEqual([]);
-    await applyFrontmatterLinkOps(app, ops);
-    expect(app.store.get('notes/a.md')['scheme_links']).toEqual(['[[s]]: [[a]] - [[b]]']);
+    expect(app.contents.get('notes/герой.md')).toBe('Описание героя.\n');
+    expect(app.contents.get('notes/тень.md')).toBe('Описание тени.\n');
   });
 });

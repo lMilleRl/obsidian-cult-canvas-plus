@@ -1,12 +1,18 @@
-// Bidirectional YAML frontmatter linking for Markdown file nodes on Obsidian Canvas.
+// Bidirectional Markdown callout block linking for Markdown file nodes on Obsidian Canvas.
 // Strictly .md files only. Preserves exact note title casing (including lowercase titles).
-// Property: "scheme_links"
-// Format:
-//   No label:   "[[scheme]]: [[from]] - [[to]]"
-//   With label: "[[scheme]]: [[from]] <label> [[to]]"
+// Format inside <!-- cult-canvas-links:start --> ... <!-- cult-canvas-links:end -->:
+//   > [!info]- Scheme links
+//   > - [[scheme]]: [[from]] - [[to]]
+//   > - [[scheme]]: [[from]] <label> [[to]]
 
-export const LEGACY_LINKS_PROPERTIES = ['\u0441\u0432\u044f\u0437\u0438', '\u0441\u0432\u044f\u0437\u0438 \u043d\u0430 \u0441\u0445\u0435\u043c\u0430\u0445'];
-export const DEFAULT_LINKS_PROPERTY = 'scheme_links';
+export const LINKS_BLOCK_START = '<!-- cult-canvas-links:start -->';
+export const LINKS_BLOCK_END = '<!-- cult-canvas-links:end -->';
+export const DEFAULT_CALLOUT_TITLE = 'Scheme links';
+export const LEGACY_FRONTMATTER_KEYS = [
+  'scheme_links',
+  '\u0441\u0432\u044f\u0437\u0438 \u043d\u0430 \u0441\u0445\u0435\u043c\u0430\u0445',
+  '\u0441\u0432\u044f\u0437\u0438',
+];
 
 export function isMarkdownFile(file) {
   if (!file || typeof file !== 'object') return false;
@@ -93,67 +99,113 @@ export function formatSchemeLinkEntry(schemeName, fromNoteName, toNoteName, rawL
   if (!scheme || !from || !to) return '';
   const label = normalizeEdgeLabel(rawLabel);
   return label
-    ? `[[${scheme}]]: [[${from}]] ${label} [[${to}]]`
-    : `[[${scheme}]]: [[${from}]] - [[${to}]]`;
+    ? '[[' + scheme + ']]: [[' + from + ']] ' + label + ' [[' + to + ']]'
+    : '[[' + scheme + ']]: [[' + from + ']] - [[' + to + ']]';
 }
 
-export function normalizeLinksList(raw) {
-  if (raw === undefined || raw === null) return [];
-  if (Array.isArray(raw)) {
-    return raw
-      .filter((v) => v !== undefined && v !== null && String(v).trim() !== '')
-      .map((v) => (typeof v === 'string' ? v : String(v)));
-  }
-  if (typeof raw === 'string') {
-    const trimmed = raw.trim();
-    return trimmed ? [trimmed] : [];
-  }
-  return [String(raw)];
+export function extractEntrySchemeName(entry) {
+  if (typeof entry !== 'string') return '';
+  const m = entry.trim().match(/^\[\[([^\]]+)\]\]:\s*/);
+  return m ? m[1] : '';
 }
 
-export function addEntryToFrontmatter(frontmatter, entry, propName = DEFAULT_LINKS_PROPERTY) {
-  if (!frontmatter || typeof frontmatter !== 'object' || !entry) return false;
-  const list = normalizeLinksList(frontmatter[propName]);
-  if (list.includes(entry)) {
-    if (!Array.isArray(frontmatter[propName])) {
-      frontmatter[propName] = list;
-      return true;
+export function parseLinksBlockEntries(markdown) {
+  if (typeof markdown !== 'string' || !markdown) return [];
+  const startIdx = markdown.indexOf(LINKS_BLOCK_START);
+  if (startIdx < 0) return [];
+  const endIdx = markdown.indexOf(LINKS_BLOCK_END, startIdx + LINKS_BLOCK_START.length);
+  if (endIdx < 0) return [];
+
+  const inner = markdown.slice(startIdx + LINKS_BLOCK_START.length, endIdx);
+  const lines = inner.split(/\r?\n/);
+  const entries = [];
+  const seen = new Set();
+  for (const line of lines) {
+    const m = line.match(/^\s*>\s*-\s*(\[\[[^\]]+\]\]:\s*\[\[[^\]]+\]\].*\[\[[^\]]+\]\])\s*$/);
+    if (!m) continue;
+    const entry = m[1].trim();
+    if (!seen.has(entry)) {
+      seen.add(entry);
+      entries.push(entry);
     }
-    return false;
   }
-  list.push(entry);
-  frontmatter[propName] = list;
-  return true;
+  return entries;
 }
 
-export function removeEntryFromFrontmatter(frontmatter, entry, propName = DEFAULT_LINKS_PROPERTY) {
-  if (!frontmatter || typeof frontmatter !== 'object' || !entry) return false;
-  if (!(propName in frontmatter) || frontmatter[propName] === undefined || frontmatter[propName] === null) {
-    return false;
+export function renderLinksBlock(entries, calloutTitle = DEFAULT_CALLOUT_TITLE) {
+  if (!Array.isArray(entries) || entries.length === 0) return '';
+  const unique = [];
+  const seen = new Set();
+  for (const raw of entries) {
+    const e = typeof raw === 'string' ? raw.trim() : '';
+    if (e && !seen.has(e)) {
+      seen.add(e);
+      unique.push(e);
+    }
   }
-  const list = normalizeLinksList(frontmatter[propName]);
-  const next = list.filter((item) => item !== entry);
-  if (next.length === list.length) return false;
-  frontmatter[propName] = next;
-  return true;
+  if (unique.length === 0) return '';
+
+  const title = (typeof calloutTitle === 'string' && calloutTitle.trim()) || DEFAULT_CALLOUT_TITLE;
+  const lines = [
+    LINKS_BLOCK_START,
+    '> [!info]- ' + title,
+    ...unique.map((e) => '> - ' + e),
+    LINKS_BLOCK_END,
+  ];
+  return lines.join('\n');
 }
 
-export function replaceEntryInFrontmatter(frontmatter, oldEntry, newEntry, propName = DEFAULT_LINKS_PROPERTY) {
-  if (!frontmatter || typeof frontmatter !== 'object' || !newEntry) return false;
-  const list = normalizeLinksList(frontmatter[propName]);
-  const oldIdx = oldEntry ? list.indexOf(oldEntry) : -1;
-  const newAlreadyExists = list.includes(newEntry);
+export function updateNoteLinksBlockForScheme(markdown, schemeName, nextSchemeEntries = [], calloutTitle = DEFAULT_CALLOUT_TITLE) {
+  const source = typeof markdown === 'string' ? markdown : '';
+  const eol = source.includes('\r\n') ? '\r\n' : '\n';
 
-  if (oldIdx >= 0) {
-    if (newAlreadyExists) {
-      list.splice(oldIdx, 1);
+  const existing = parseLinksBlockEntries(source);
+  const preserved = existing.filter((entry) => extractEntrySchemeName(entry) !== schemeName);
+  const combined = [...preserved];
+  const seen = new Set(preserved);
+  for (const entry of nextSchemeEntries || []) {
+    const clean = typeof entry === 'string' ? entry.trim() : '';
+    if (clean && !seen.has(clean)) {
+      seen.add(clean);
+      combined.push(clean);
+    }
+  }
+
+  const block = renderLinksBlock(combined, calloutTitle).replace(/\n/g, eol);
+  const startIdx = source.indexOf(LINKS_BLOCK_START);
+  const endIdx = startIdx >= 0 ? source.indexOf(LINKS_BLOCK_END, startIdx + LINKS_BLOCK_START.length) : -1;
+
+  let nextContent;
+  if (startIdx >= 0 && endIdx >= 0) {
+    const before = source.slice(0, startIdx);
+    const after = source.slice(endIdx + LINKS_BLOCK_END.length);
+    if (!block) {
+      const beforeTrimmed = before.replace(/[ \t]*(\r?\n)+$/, '');
+      const afterTrimmed = after.replace(/^(\r?\n)+/, '');
+      if (beforeTrimmed && afterTrimmed) {
+        nextContent = beforeTrimmed + eol + eol + afterTrimmed;
+      } else if (beforeTrimmed) {
+        nextContent = beforeTrimmed + eol;
+      } else if (afterTrimmed) {
+        nextContent = afterTrimmed;
+      } else {
+        nextContent = '';
+      }
     } else {
-      list[oldIdx] = newEntry;
+      nextContent = before + block + after;
     }
-    frontmatter[propName] = list;
-    return true;
+  } else if (!block) {
+    nextContent = source;
+  } else {
+    const trimmedEnd = source.replace(/(\r?\n)+$/, '');
+    nextContent = trimmedEnd ? trimmedEnd + eol + eol + block + eol : block + eol;
   }
-  return addEntryToFrontmatter(frontmatter, newEntry, propName);
+
+  return {
+    content: nextContent,
+    changed: nextContent !== source,
+    totalEntries: combined.length,
+  };
 }
 
 export function isUnlinkedEdge(edge) {
@@ -211,15 +263,23 @@ export function buildEdgeSnapshotMap(canvas, vault, schemeName) {
   return map;
 }
 
-function hasSameActiveEntry(snapshotMap, excludeId, fromPath, toPath, entry) {
-  for (const [id, rec] of snapshotMap.entries()) {
-    if (id === excludeId || rec.unlinked) continue;
-    const samePair =
-      (rec.fromPath === fromPath && rec.toPath === toPath) ||
-      (rec.fromPath === toPath && rec.toPath === fromPath);
-    if (samePair && rec.entry === entry) return true;
+export function collectNoteEntriesFromSnapshot(snapshotMap) {
+  const byFile = new Map();
+  if (!snapshotMap) return byFile;
+  const push = (filePath, entry) => {
+    let list = byFile.get(filePath);
+    if (!list) {
+      list = [];
+      byFile.set(filePath, list);
+    }
+    if (!list.includes(entry)) list.push(entry);
+  };
+  for (const rec of snapshotMap.values()) {
+    if (!rec || rec.unlinked) continue;
+    push(rec.fromPath, rec.entry);
+    push(rec.toPath, rec.entry);
   }
-  return false;
+  return byFile;
 }
 
 export function diffEdgeSnapshots(prevMap, nextMap) {
@@ -229,8 +289,6 @@ export function diffEdgeSnapshots(prevMap, nextMap) {
 
   for (const [id, nextRec] of next.entries()) {
     const prevRec = prev.get(id);
-
-    // Newly linked edge
     if ((!prevRec || prevRec.unlinked) && !nextRec.unlinked) {
       ops.push({
         type: 'add',
@@ -242,65 +300,7 @@ export function diffEdgeSnapshots(prevMap, nextMap) {
       });
       continue;
     }
-
-    // Switched from linked to unlinked
     if (prevRec && !prevRec.unlinked && nextRec.unlinked) {
-      if (!hasSameActiveEntry(next, id, prevRec.fromPath, prevRec.toPath, prevRec.entry)) {
-        ops.push({
-          type: 'remove',
-          fromPath: prevRec.fromPath,
-          toPath: prevRec.toPath,
-          fromName: prevRec.fromName,
-          toName: prevRec.toName,
-          entry: prevRec.entry,
-        });
-      }
-      continue;
-    }
-
-    // Active linked edge whose label or endpoints changed
-    if (prevRec && !prevRec.unlinked && !nextRec.unlinked && prevRec.entry !== nextRec.entry) {
-      const samePair =
-        prevRec.fromPath === nextRec.fromPath && prevRec.toPath === nextRec.toPath;
-      const oldStillUsed = hasSameActiveEntry(next, id, prevRec.fromPath, prevRec.toPath, prevRec.entry);
-
-      if (samePair && !oldStillUsed) {
-        ops.push({
-          type: 'replace',
-          fromPath: nextRec.fromPath,
-          toPath: nextRec.toPath,
-          fromName: nextRec.fromName,
-          toName: nextRec.toName,
-          oldEntry: prevRec.entry,
-          entry: nextRec.entry,
-        });
-      } else {
-        if (!oldStillUsed) {
-          ops.push({
-            type: 'remove',
-            fromPath: prevRec.fromPath,
-            toPath: prevRec.toPath,
-            fromName: prevRec.fromName,
-            toName: prevRec.toName,
-            entry: prevRec.entry,
-          });
-        }
-        ops.push({
-          type: 'add',
-          fromPath: nextRec.fromPath,
-          toPath: nextRec.toPath,
-          fromName: nextRec.fromName,
-          toName: nextRec.toName,
-          entry: nextRec.entry,
-        });
-      }
-    }
-  }
-
-  // Deleted edges
-  for (const [id, prevRec] of prev.entries()) {
-    if (next.has(id) || prevRec.unlinked) continue;
-    if (!hasSameActiveEntry(next, id, prevRec.fromPath, prevRec.toPath, prevRec.entry)) {
       ops.push({
         type: 'remove',
         fromPath: prevRec.fromPath,
@@ -309,38 +309,110 @@ export function diffEdgeSnapshots(prevMap, nextMap) {
         toName: prevRec.toName,
         entry: prevRec.entry,
       });
+      continue;
     }
+    if (prevRec && !prevRec.unlinked && !nextRec.unlinked && (prevRec.entry !== nextRec.entry || prevRec.fromPath !== nextRec.fromPath || prevRec.toPath !== nextRec.toPath)) {
+      ops.push({
+        type: 'replace',
+        oldFromPath: prevRec.fromPath,
+        oldToPath: prevRec.toPath,
+        fromPath: nextRec.fromPath,
+        toPath: nextRec.toPath,
+        fromName: nextRec.fromName,
+        toName: nextRec.toName,
+        oldEntry: prevRec.entry,
+        entry: nextRec.entry,
+      });
+    }
+  }
+
+  for (const [id, prevRec] of prev.entries()) {
+    if (next.has(id) || prevRec.unlinked) continue;
+    ops.push({
+      type: 'remove',
+      fromPath: prevRec.fromPath,
+      toPath: prevRec.toPath,
+      fromName: prevRec.fromName,
+      toName: prevRec.toName,
+      entry: prevRec.entry,
+    });
   }
 
   return ops;
 }
 
-export async function applyFrontmatterLinkOps(app, ops, propName = DEFAULT_LINKS_PROPERTY) {
-  if (!app || !app.vault || !app.fileManager || typeof app.fileManager.processFrontMatter !== 'function') {
-    return [];
-  }
-  const applied = [];
-  for (const op of ops || []) {
-    const fileA = app.vault.getAbstractFileByPath(op.fromPath);
-    const fileB = app.vault.getAbstractFileByPath(op.toPath);
-    if (!isMarkdownFile(fileA) || !isMarkdownFile(fileB) || fileA.path === fileB.path) continue;
-
-    let changedA = false;
-    let changedB = false;
-
-    const mutate = (fm) => {
-      if (op.type === 'add') return addEntryToFrontmatter(fm, op.entry, propName);
-      if (op.type === 'remove') return removeEntryFromFrontmatter(fm, op.entry, propName);
-      if (op.type === 'replace') return replaceEntryInFrontmatter(fm, op.oldEntry, op.entry, propName);
-      return false;
-    };
-
-    await app.fileManager.processFrontMatter(fileA, (fm) => { changedA = mutate(fm); });
-    await app.fileManager.processFrontMatter(fileB, (fm) => { changedB = mutate(fm); });
-
-    if (changedA || changedB) {
-      applied.push({ ...op, changedA, changedB });
+export function cleanLegacyFrontmatterForScheme(frontmatter, schemeName) {
+  if (!frontmatter || typeof frontmatter !== 'object' || !schemeName) return false;
+  const prefix = '[[' + schemeName + ']]:';
+  let changed = false;
+  for (const key of LEGACY_FRONTMATTER_KEYS) {
+    if (!(key in frontmatter)) continue;
+    const val = frontmatter[key];
+    if (Array.isArray(val)) {
+      const next = val.filter((item) => typeof item !== 'string' || !item.trim().startsWith(prefix));
+      if (next.length !== val.length) {
+        if (next.length === 0) delete frontmatter[key];
+        else frontmatter[key] = next;
+        changed = true;
+      }
+    } else if (typeof val === 'string' && val.trim().startsWith(prefix)) {
+      delete frontmatter[key];
+      changed = true;
     }
   }
-  return applied;
+  return changed;
+}
+
+export async function syncCanvasCalloutLinks(app, ops, nextSnapshot, schemeName, calloutTitle = DEFAULT_CALLOUT_TITLE) {
+  if (!app || !app.vault || !schemeName || !Array.isArray(ops) || ops.length === 0) {
+    return [];
+  }
+
+  const affectedPaths = new Set();
+  for (const op of ops) {
+    if (op.fromPath) affectedPaths.add(op.fromPath);
+    if (op.toPath) affectedPaths.add(op.toPath);
+    if (op.oldFromPath) affectedPaths.add(op.oldFromPath);
+    if (op.oldToPath) affectedPaths.add(op.oldToPath);
+  }
+
+  const entriesByFile = collectNoteEntriesFromSnapshot(nextSnapshot);
+  const updatedFiles = new Set();
+
+  for (const filePath of affectedPaths) {
+    const file = typeof app.vault.getAbstractFileByPath === 'function'
+      ? app.vault.getAbstractFileByPath(filePath)
+      : null;
+    if (!isMarkdownFile(file)) continue;
+
+    if (app.fileManager && typeof app.fileManager.processFrontMatter === 'function') {
+      try {
+        await app.fileManager.processFrontMatter(file, (fm) => {
+          cleanLegacyFrontmatterForScheme(fm, schemeName);
+        });
+      } catch (_err) {
+        // Ignore if file has malformed YAML; still update the callout block safely
+      }
+    }
+
+    const nextEntries = entriesByFile.get(filePath) || [];
+    let didChange = false;
+    if (typeof app.vault.process === 'function') {
+      await app.vault.process(file, (content) => {
+        const res = updateNoteLinksBlockForScheme(content, schemeName, nextEntries, calloutTitle);
+        didChange = res.changed;
+        return res.content;
+      });
+    } else if (typeof app.vault.read === 'function' && typeof app.vault.modify === 'function') {
+      const content = await app.vault.read(file);
+      const res = updateNoteLinksBlockForScheme(content, schemeName, nextEntries, calloutTitle);
+      if (res.changed) {
+        await app.vault.modify(file, res.content);
+        didChange = true;
+      }
+    }
+    if (didChange) updatedFiles.add(filePath);
+  }
+
+  return ops.filter((op) => updatedFiles.has(op.fromPath) || updatedFiles.has(op.toPath) || updatedFiles.has(op.oldFromPath) || updatedFiles.has(op.oldToPath));
 }

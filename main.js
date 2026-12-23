@@ -209,12 +209,15 @@ var FORK_FEATURES = (() => {
   // src/features/frontmatter-links.js
   var frontmatter_links_exports = {};
   __export(frontmatter_links_exports, {
-    DEFAULT_LINKS_PROPERTY: () => DEFAULT_LINKS_PROPERTY,
-    LEGACY_LINKS_PROPERTIES: () => LEGACY_LINKS_PROPERTIES,
-    addEntryToFrontmatter: () => addEntryToFrontmatter,
-    applyFrontmatterLinkOps: () => applyFrontmatterLinkOps,
+    DEFAULT_CALLOUT_TITLE: () => DEFAULT_CALLOUT_TITLE,
+    LEGACY_FRONTMATTER_KEYS: () => LEGACY_FRONTMATTER_KEYS,
+    LINKS_BLOCK_END: () => LINKS_BLOCK_END,
+    LINKS_BLOCK_START: () => LINKS_BLOCK_START,
     buildEdgeSnapshotMap: () => buildEdgeSnapshotMap,
+    cleanLegacyFrontmatterForScheme: () => cleanLegacyFrontmatterForScheme,
+    collectNoteEntriesFromSnapshot: () => collectNoteEntriesFromSnapshot,
     diffEdgeSnapshots: () => diffEdgeSnapshots,
+    extractEntrySchemeName: () => extractEntrySchemeName,
     formatSchemeLinkEntry: () => formatSchemeLinkEntry,
     getEdgeLabel: () => getEdgeLabel,
     getEdgeMarkdownPair: () => getEdgeMarkdownPair,
@@ -224,13 +227,20 @@ var FORK_FEATURES = (() => {
     isMarkdownFile: () => isMarkdownFile,
     isUnlinkedEdge: () => isUnlinkedEdge,
     normalizeEdgeLabel: () => normalizeEdgeLabel,
-    normalizeLinksList: () => normalizeLinksList,
-    removeEntryFromFrontmatter: () => removeEntryFromFrontmatter,
-    replaceEntryInFrontmatter: () => replaceEntryInFrontmatter,
-    setEdgeUnlinkedData: () => setEdgeUnlinkedData
+    parseLinksBlockEntries: () => parseLinksBlockEntries,
+    renderLinksBlock: () => renderLinksBlock,
+    setEdgeUnlinkedData: () => setEdgeUnlinkedData,
+    syncCanvasCalloutLinks: () => syncCanvasCalloutLinks,
+    updateNoteLinksBlockForScheme: () => updateNoteLinksBlockForScheme
   });
-  var LEGACY_LINKS_PROPERTIES = ["\u0441\u0432\u044F\u0437\u0438", "\u0441\u0432\u044F\u0437\u0438 \u043D\u0430 \u0441\u0445\u0435\u043C\u0430\u0445"];
-  var DEFAULT_LINKS_PROPERTY = "scheme_links";
+  var LINKS_BLOCK_START = "<!-- cult-canvas-links:start -->";
+  var LINKS_BLOCK_END = "<!-- cult-canvas-links:end -->";
+  var DEFAULT_CALLOUT_TITLE = "Scheme links";
+  var LEGACY_FRONTMATTER_KEYS = [
+    "scheme_links",
+    "\u0441\u0432\u044F\u0437\u0438 \u043D\u0430 \u0441\u0445\u0435\u043C\u0430\u0445",
+    "\u0441\u0432\u044F\u0437\u0438"
+  ];
   function isMarkdownFile(file) {
     if (!file || typeof file !== "object") return false;
     if (typeof file.extension === "string") {
@@ -304,59 +314,102 @@ var FORK_FEATURES = (() => {
     const to = String(toNoteName || "").trim();
     if (!scheme || !from || !to) return "";
     const label = normalizeEdgeLabel(rawLabel);
-    return label ? `[[${scheme}]]: [[${from}]] ${label} [[${to}]]` : `[[${scheme}]]: [[${from}]] - [[${to}]]`;
+    return label ? "[[" + scheme + "]]: [[" + from + "]] " + label + " [[" + to + "]]" : "[[" + scheme + "]]: [[" + from + "]] - [[" + to + "]]";
   }
-  function normalizeLinksList(raw) {
-    if (raw === void 0 || raw === null) return [];
-    if (Array.isArray(raw)) {
-      return raw.filter((v) => v !== void 0 && v !== null && String(v).trim() !== "").map((v) => typeof v === "string" ? v : String(v));
-    }
-    if (typeof raw === "string") {
-      const trimmed = raw.trim();
-      return trimmed ? [trimmed] : [];
-    }
-    return [String(raw)];
+  function extractEntrySchemeName(entry) {
+    if (typeof entry !== "string") return "";
+    const m = entry.trim().match(/^\[\[([^\]]+)\]\]:\s*/);
+    return m ? m[1] : "";
   }
-  function addEntryToFrontmatter(frontmatter, entry, propName = DEFAULT_LINKS_PROPERTY) {
-    if (!frontmatter || typeof frontmatter !== "object" || !entry) return false;
-    const list = normalizeLinksList(frontmatter[propName]);
-    if (list.includes(entry)) {
-      if (!Array.isArray(frontmatter[propName])) {
-        frontmatter[propName] = list;
-        return true;
+  function parseLinksBlockEntries(markdown) {
+    if (typeof markdown !== "string" || !markdown) return [];
+    const startIdx = markdown.indexOf(LINKS_BLOCK_START);
+    if (startIdx < 0) return [];
+    const endIdx = markdown.indexOf(LINKS_BLOCK_END, startIdx + LINKS_BLOCK_START.length);
+    if (endIdx < 0) return [];
+    const inner = markdown.slice(startIdx + LINKS_BLOCK_START.length, endIdx);
+    const lines = inner.split(/\r?\n/);
+    const entries = [];
+    const seen = /* @__PURE__ */ new Set();
+    for (const line of lines) {
+      const m = line.match(/^\s*>\s*-\s*(\[\[[^\]]+\]\]:\s*\[\[[^\]]+\]\].*\[\[[^\]]+\]\])\s*$/);
+      if (!m) continue;
+      const entry = m[1].trim();
+      if (!seen.has(entry)) {
+        seen.add(entry);
+        entries.push(entry);
       }
-      return false;
     }
-    list.push(entry);
-    frontmatter[propName] = list;
-    return true;
+    return entries;
   }
-  function removeEntryFromFrontmatter(frontmatter, entry, propName = DEFAULT_LINKS_PROPERTY) {
-    if (!frontmatter || typeof frontmatter !== "object" || !entry) return false;
-    if (!(propName in frontmatter) || frontmatter[propName] === void 0 || frontmatter[propName] === null) {
-      return false;
+  function renderLinksBlock(entries, calloutTitle = DEFAULT_CALLOUT_TITLE) {
+    if (!Array.isArray(entries) || entries.length === 0) return "";
+    const unique = [];
+    const seen = /* @__PURE__ */ new Set();
+    for (const raw of entries) {
+      const e = typeof raw === "string" ? raw.trim() : "";
+      if (e && !seen.has(e)) {
+        seen.add(e);
+        unique.push(e);
+      }
     }
-    const list = normalizeLinksList(frontmatter[propName]);
-    const next = list.filter((item) => item !== entry);
-    if (next.length === list.length) return false;
-    frontmatter[propName] = next;
-    return true;
+    if (unique.length === 0) return "";
+    const title = typeof calloutTitle === "string" && calloutTitle.trim() || DEFAULT_CALLOUT_TITLE;
+    const lines = [
+      LINKS_BLOCK_START,
+      "> [!info]- " + title,
+      ...unique.map((e) => "> - " + e),
+      LINKS_BLOCK_END
+    ];
+    return lines.join("\n");
   }
-  function replaceEntryInFrontmatter(frontmatter, oldEntry, newEntry, propName = DEFAULT_LINKS_PROPERTY) {
-    if (!frontmatter || typeof frontmatter !== "object" || !newEntry) return false;
-    const list = normalizeLinksList(frontmatter[propName]);
-    const oldIdx = oldEntry ? list.indexOf(oldEntry) : -1;
-    const newAlreadyExists = list.includes(newEntry);
-    if (oldIdx >= 0) {
-      if (newAlreadyExists) {
-        list.splice(oldIdx, 1);
+  function updateNoteLinksBlockForScheme(markdown, schemeName, nextSchemeEntries = [], calloutTitle = DEFAULT_CALLOUT_TITLE) {
+    const source = typeof markdown === "string" ? markdown : "";
+    const eol = source.includes("\r\n") ? "\r\n" : "\n";
+    const existing = parseLinksBlockEntries(source);
+    const preserved = existing.filter((entry) => extractEntrySchemeName(entry) !== schemeName);
+    const combined = [...preserved];
+    const seen = new Set(preserved);
+    for (const entry of nextSchemeEntries || []) {
+      const clean = typeof entry === "string" ? entry.trim() : "";
+      if (clean && !seen.has(clean)) {
+        seen.add(clean);
+        combined.push(clean);
+      }
+    }
+    const block = renderLinksBlock(combined, calloutTitle).replace(/\n/g, eol);
+    const startIdx = source.indexOf(LINKS_BLOCK_START);
+    const endIdx = startIdx >= 0 ? source.indexOf(LINKS_BLOCK_END, startIdx + LINKS_BLOCK_START.length) : -1;
+    let nextContent;
+    if (startIdx >= 0 && endIdx >= 0) {
+      const before = source.slice(0, startIdx);
+      const after = source.slice(endIdx + LINKS_BLOCK_END.length);
+      if (!block) {
+        const beforeTrimmed = before.replace(/[ \t]*(\r?\n)+$/, "");
+        const afterTrimmed = after.replace(/^(\r?\n)+/, "");
+        if (beforeTrimmed && afterTrimmed) {
+          nextContent = beforeTrimmed + eol + eol + afterTrimmed;
+        } else if (beforeTrimmed) {
+          nextContent = beforeTrimmed + eol;
+        } else if (afterTrimmed) {
+          nextContent = afterTrimmed;
+        } else {
+          nextContent = "";
+        }
       } else {
-        list[oldIdx] = newEntry;
+        nextContent = before + block + after;
       }
-      frontmatter[propName] = list;
-      return true;
+    } else if (!block) {
+      nextContent = source;
+    } else {
+      const trimmedEnd = source.replace(/(\r?\n)+$/, "");
+      nextContent = trimmedEnd ? trimmedEnd + eol + eol + block + eol : block + eol;
     }
-    return addEntryToFrontmatter(frontmatter, newEntry, propName);
+    return {
+      content: nextContent,
+      changed: nextContent !== source,
+      totalEntries: combined.length
+    };
   }
   function isUnlinkedEdge(edge) {
     if (!edge) return false;
@@ -409,13 +462,23 @@ var FORK_FEATURES = (() => {
     }
     return map;
   }
-  function hasSameActiveEntry(snapshotMap, excludeId, fromPath, toPath, entry) {
-    for (const [id, rec] of snapshotMap.entries()) {
-      if (id === excludeId || rec.unlinked) continue;
-      const samePair = rec.fromPath === fromPath && rec.toPath === toPath || rec.fromPath === toPath && rec.toPath === fromPath;
-      if (samePair && rec.entry === entry) return true;
+  function collectNoteEntriesFromSnapshot(snapshotMap) {
+    const byFile = /* @__PURE__ */ new Map();
+    if (!snapshotMap) return byFile;
+    const push = (filePath, entry) => {
+      let list = byFile.get(filePath);
+      if (!list) {
+        list = [];
+        byFile.set(filePath, list);
+      }
+      if (!list.includes(entry)) list.push(entry);
+    };
+    for (const rec of snapshotMap.values()) {
+      if (!rec || rec.unlinked) continue;
+      push(rec.fromPath, rec.entry);
+      push(rec.toPath, rec.entry);
     }
-    return false;
+    return byFile;
   }
   function diffEdgeSnapshots(prevMap, nextMap) {
     const ops = [];
@@ -435,56 +498,6 @@ var FORK_FEATURES = (() => {
         continue;
       }
       if (prevRec && !prevRec.unlinked && nextRec.unlinked) {
-        if (!hasSameActiveEntry(next, id, prevRec.fromPath, prevRec.toPath, prevRec.entry)) {
-          ops.push({
-            type: "remove",
-            fromPath: prevRec.fromPath,
-            toPath: prevRec.toPath,
-            fromName: prevRec.fromName,
-            toName: prevRec.toName,
-            entry: prevRec.entry
-          });
-        }
-        continue;
-      }
-      if (prevRec && !prevRec.unlinked && !nextRec.unlinked && prevRec.entry !== nextRec.entry) {
-        const samePair = prevRec.fromPath === nextRec.fromPath && prevRec.toPath === nextRec.toPath;
-        const oldStillUsed = hasSameActiveEntry(next, id, prevRec.fromPath, prevRec.toPath, prevRec.entry);
-        if (samePair && !oldStillUsed) {
-          ops.push({
-            type: "replace",
-            fromPath: nextRec.fromPath,
-            toPath: nextRec.toPath,
-            fromName: nextRec.fromName,
-            toName: nextRec.toName,
-            oldEntry: prevRec.entry,
-            entry: nextRec.entry
-          });
-        } else {
-          if (!oldStillUsed) {
-            ops.push({
-              type: "remove",
-              fromPath: prevRec.fromPath,
-              toPath: prevRec.toPath,
-              fromName: prevRec.fromName,
-              toName: prevRec.toName,
-              entry: prevRec.entry
-            });
-          }
-          ops.push({
-            type: "add",
-            fromPath: nextRec.fromPath,
-            toPath: nextRec.toPath,
-            fromName: nextRec.fromName,
-            toName: nextRec.toName,
-            entry: nextRec.entry
-          });
-        }
-      }
-    }
-    for (const [id, prevRec] of prev.entries()) {
-      if (next.has(id) || prevRec.unlinked) continue;
-      if (!hasSameActiveEntry(next, id, prevRec.fromPath, prevRec.toPath, prevRec.entry)) {
         ops.push({
           type: "remove",
           fromPath: prevRec.fromPath,
@@ -493,38 +506,99 @@ var FORK_FEATURES = (() => {
           toName: prevRec.toName,
           entry: prevRec.entry
         });
+        continue;
       }
+      if (prevRec && !prevRec.unlinked && !nextRec.unlinked && (prevRec.entry !== nextRec.entry || prevRec.fromPath !== nextRec.fromPath || prevRec.toPath !== nextRec.toPath)) {
+        ops.push({
+          type: "replace",
+          oldFromPath: prevRec.fromPath,
+          oldToPath: prevRec.toPath,
+          fromPath: nextRec.fromPath,
+          toPath: nextRec.toPath,
+          fromName: nextRec.fromName,
+          toName: nextRec.toName,
+          oldEntry: prevRec.entry,
+          entry: nextRec.entry
+        });
+      }
+    }
+    for (const [id, prevRec] of prev.entries()) {
+      if (next.has(id) || prevRec.unlinked) continue;
+      ops.push({
+        type: "remove",
+        fromPath: prevRec.fromPath,
+        toPath: prevRec.toPath,
+        fromName: prevRec.fromName,
+        toName: prevRec.toName,
+        entry: prevRec.entry
+      });
     }
     return ops;
   }
-  async function applyFrontmatterLinkOps(app, ops, propName = DEFAULT_LINKS_PROPERTY) {
-    if (!app || !app.vault || !app.fileManager || typeof app.fileManager.processFrontMatter !== "function") {
-      return [];
-    }
-    const applied = [];
-    for (const op of ops || []) {
-      const fileA = app.vault.getAbstractFileByPath(op.fromPath);
-      const fileB = app.vault.getAbstractFileByPath(op.toPath);
-      if (!isMarkdownFile(fileA) || !isMarkdownFile(fileB) || fileA.path === fileB.path) continue;
-      let changedA = false;
-      let changedB = false;
-      const mutate = (fm) => {
-        if (op.type === "add") return addEntryToFrontmatter(fm, op.entry, propName);
-        if (op.type === "remove") return removeEntryFromFrontmatter(fm, op.entry, propName);
-        if (op.type === "replace") return replaceEntryInFrontmatter(fm, op.oldEntry, op.entry, propName);
-        return false;
-      };
-      await app.fileManager.processFrontMatter(fileA, (fm) => {
-        changedA = mutate(fm);
-      });
-      await app.fileManager.processFrontMatter(fileB, (fm) => {
-        changedB = mutate(fm);
-      });
-      if (changedA || changedB) {
-        applied.push({ ...op, changedA, changedB });
+  function cleanLegacyFrontmatterForScheme(frontmatter, schemeName) {
+    if (!frontmatter || typeof frontmatter !== "object" || !schemeName) return false;
+    const prefix = "[[" + schemeName + "]]:";
+    let changed = false;
+    for (const key of LEGACY_FRONTMATTER_KEYS) {
+      if (!(key in frontmatter)) continue;
+      const val = frontmatter[key];
+      if (Array.isArray(val)) {
+        const next = val.filter((item) => typeof item !== "string" || !item.trim().startsWith(prefix));
+        if (next.length !== val.length) {
+          if (next.length === 0) delete frontmatter[key];
+          else frontmatter[key] = next;
+          changed = true;
+        }
+      } else if (typeof val === "string" && val.trim().startsWith(prefix)) {
+        delete frontmatter[key];
+        changed = true;
       }
     }
-    return applied;
+    return changed;
+  }
+  async function syncCanvasCalloutLinks(app, ops, nextSnapshot, schemeName, calloutTitle = DEFAULT_CALLOUT_TITLE) {
+    if (!app || !app.vault || !schemeName || !Array.isArray(ops) || ops.length === 0) {
+      return [];
+    }
+    const affectedPaths = /* @__PURE__ */ new Set();
+    for (const op of ops) {
+      if (op.fromPath) affectedPaths.add(op.fromPath);
+      if (op.toPath) affectedPaths.add(op.toPath);
+      if (op.oldFromPath) affectedPaths.add(op.oldFromPath);
+      if (op.oldToPath) affectedPaths.add(op.oldToPath);
+    }
+    const entriesByFile = collectNoteEntriesFromSnapshot(nextSnapshot);
+    const updatedFiles = /* @__PURE__ */ new Set();
+    for (const filePath of affectedPaths) {
+      const file = typeof app.vault.getAbstractFileByPath === "function" ? app.vault.getAbstractFileByPath(filePath) : null;
+      if (!isMarkdownFile(file)) continue;
+      if (app.fileManager && typeof app.fileManager.processFrontMatter === "function") {
+        try {
+          await app.fileManager.processFrontMatter(file, (fm) => {
+            cleanLegacyFrontmatterForScheme(fm, schemeName);
+          });
+        } catch (_err) {
+        }
+      }
+      const nextEntries = entriesByFile.get(filePath) || [];
+      let didChange = false;
+      if (typeof app.vault.process === "function") {
+        await app.vault.process(file, (content) => {
+          const res = updateNoteLinksBlockForScheme(content, schemeName, nextEntries, calloutTitle);
+          didChange = res.changed;
+          return res.content;
+        });
+      } else if (typeof app.vault.read === "function" && typeof app.vault.modify === "function") {
+        const content = await app.vault.read(file);
+        const res = updateNoteLinksBlockForScheme(content, schemeName, nextEntries, calloutTitle);
+        if (res.changed) {
+          await app.vault.modify(file, res.content);
+          didChange = true;
+        }
+      }
+      if (didChange) updatedFiles.add(filePath);
+    }
+    return ops.filter((op) => updatedFiles.has(op.fromPath) || updatedFiles.has(op.toPath) || updatedFiles.has(op.oldFromPath) || updatedFiles.has(op.oldToPath));
   }
 
   // src/features/graph-export.js
@@ -754,7 +828,7 @@ const MOD_LABEL = IS_MAC ? '⌘' : 'Ctrl';
 // styleDefaults: element kind -> its last applied style (see styleKindOf and styleSnapshot)
 // language: interface language, a key of STRINGS
 // markerColor: a MARKER_COLORS id or a colour of one's own '#RRGGBB'; markerRecentColors: the own colours, newest first
-const DEFAULT_SETTINGS = { language: 'ru', markerColor: 'red', markerRecentColors: [], markerWidth: MARKER_WIDTH.def, shape: 'rect', minimap: true, gridDefaultApplied: false, autoSnapArrows: true, autoLinkNotes: true, linksProperty: 'scheme_links', styleDefaults: {} };
+const DEFAULT_SETTINGS = { language: 'ru', markerColor: 'red', markerRecentColors: [], markerWidth: MARKER_WIDTH.def, shape: 'rect', minimap: true, gridDefaultApplied: false, autoSnapArrows: true, autoLinkNotes: true, calloutTitle: 'Scheme links', styleDefaults: {} };
 
 // ---------------------------------------------------------------- interface text
 
@@ -801,13 +875,13 @@ const STRINGS = {
     'settings.autoSnap': 'Auto-snap arrows', 'settings.autoSnapDesc': 'Automatically attach arrows to the closest side when cards move or resize.',
     'menu.lockSides': 'Lock arrow sides', 'menu.unlockSides': 'Unlock arrow sides (auto-snap)',
     'popup.edgeLock': 'Lock arrow sides', 'popup.edgeUnlock': 'Auto-snap arrow sides',
-    'settings.autoLink': 'Auto-link notes in scheme_links', 'settings.autoLinkDesc': 'Automatically record bidirectional scheme links (with arrow labels) in YAML frontmatter when arrows connect two Markdown notes.',
-    'settings.linksProp': 'Scheme links property name', 'settings.linksPropDesc': 'YAML frontmatter list property used for bidirectional scheme links (default: scheme_links).',
+    'settings.autoLink': 'Auto-link notes in Scheme links block', 'settings.autoLinkDesc': 'Automatically maintain a collapsed Markdown callout block at the bottom of connected .md notes with clickable [[scheme]], [[from]], and [[to]] links.',
+    'settings.linksProp': 'Callout block title', 'settings.linksPropDesc': 'Title of the collapsed [!info]- callout block appended to linked notes (default: Scheme links).',
     'toolbar.autoLinkOn': 'Auto-links: on (hold Alt to skip)', 'toolbar.autoLinkOff': 'Auto-links: off (dashed arrows)',
     'badge.unlinked': 'No link',
-    'menu.linkEdge': 'Link in scheme_links', 'menu.unlinkEdge': 'Unlink from scheme_links',
-    'popup.edgeLink': 'Link in scheme_links', 'popup.edgeUnlink': 'Unlink from scheme_links',
-    'notice.linked': 'scheme_links: {a} <-> {b}', 'notice.unlinked': 'Unlinked: {a} / {b}', 'notice.linkUpdated': 'scheme_links updated: {a} <-> {b}',
+    'menu.linkEdge': 'Link in Scheme links block', 'menu.unlinkEdge': 'Unlink from Scheme links block',
+    'popup.edgeLink': 'Link in Scheme links block', 'popup.edgeUnlink': 'Unlink from Scheme links block',
+    'notice.linked': 'Linked: {a} <-> {b}', 'notice.unlinked': 'Unlinked: {a} / {b}', 'notice.linkUpdated': 'Link updated: {a} <-> {b}',
     'command.autoLink': 'Toggle auto-links for new arrows',
     'toolbar.exportJson': 'Export graph to JSON',
     'command.exportJson': 'Export canvas graph to JSON',
@@ -855,14 +929,14 @@ const STRINGS = {
     'settings.autoSnap': 'Авто-привязка стрелок', 'settings.autoSnapDesc': 'Автоматически перецеплять стрелки к ближайшей стороне карточки при перемещении и ресайзе.',
     'menu.lockSides': 'Зафиксировать стороны стрелки', 'menu.unlockSides': 'Авто-привязка сторон', 
     'popup.edgeLock': 'Зафиксировать стороны', 'popup.edgeUnlock': 'Авто-привязка сторон',
-    'settings.autoLink': 'Авто-связи в scheme_links', 'settings.autoLinkDesc': 'Автоматически записывать двусторонние связи (с подписью стрелки) в YAML-свойство при соединении двух .md-заметок.',
-    'settings.linksProp': 'Имя свойства связей', 'settings.linksPropDesc': 'YAML-свойство списка, куда записываются связи со схем (по умолчанию: scheme_links).',
+    'settings.autoLink': 'Авто-связи в блоке Scheme links', 'settings.autoLinkDesc': 'Автоматически обновлять свёрнутый callout-блок внизу связанных .md-заметок с кликабельными ссылками [[схема]], [[откуда]] и [[куда]].',
+    'settings.linksProp': 'Заголовок блока связей', 'settings.linksPropDesc': 'Заголовок свёрнутого [!info]- callout-блока внизу заметок (по умолчанию: Scheme links).',
     'toolbar.autoLinkOn': 'Авто-связи: вкл (Alt - без связи)', 'toolbar.autoLinkOff': 'Авто-связи: выкл (пунктир)',
     'badge.unlinked': 'Без связи',
-    'menu.linkEdge': 'Привязать в scheme_links', 'menu.unlinkEdge': 'Отвязать от scheme_links',
-    'popup.edgeLink': 'Привязать в scheme_links', 'popup.edgeUnlink': 'Отвязать от scheme_links',
-    'notice.linked': 'scheme_links: {a} <-> {b}', 'notice.unlinked': 'Связь убрана: {a} / {b}', 'notice.linkUpdated': 'scheme_links обновлён: {a} <-> {b}',
-    'command.autoLink': 'Авто-связи в scheme_links: вкл/выкл',
+    'menu.linkEdge': 'Добавить в блок связей', 'menu.unlinkEdge': 'Убрать из блока связей',
+    'popup.edgeLink': 'Добавить в блок связей', 'popup.edgeUnlink': 'Убрать из блока связей',
+    'notice.linked': 'Связь добавлена: {a} <-> {b}', 'notice.unlinked': 'Связь убрана: {a} / {b}', 'notice.linkUpdated': 'Связь обновлена: {a} <-> {b}',
+    'command.autoLink': 'Авто-связи в блоке Scheme links: вкл/выкл',
     'toolbar.exportJson': 'Экспорт графа в JSON',
     'command.exportJson': 'Экспорт графа доски в JSON',
     'notice.exportedJson': 'Граф сохранён: {path}',
@@ -2938,8 +3012,8 @@ class Board {
     this.edgeSyncSnapshot = nextSnap;
     if (!ops.length) return;
 
-    const propName = this.plugin.settings.linksProperty || FORK_FEATURES.frontmatterLinks.DEFAULT_LINKS_PROPERTY;
-    const applied = await FORK_FEATURES.frontmatterLinks.applyFrontmatterLinkOps(this.plugin.app, ops, propName);
+    const calloutTitle = this.plugin.settings.calloutTitle || FORK_FEATURES.frontmatterLinks.DEFAULT_CALLOUT_TITLE;
+    const applied = await FORK_FEATURES.frontmatterLinks.syncCanvasCalloutLinks(this.plugin.app, ops, nextSnap, scheme, calloutTitle);
     if (!applied.length) return;
     const last = applied[applied.length - 1];
     const key = last.type === 'remove' ? 'notice.unlinked' : last.type === 'replace' ? 'notice.linkUpdated' : 'notice.linked';
@@ -3824,11 +3898,11 @@ class SettingsTab extends obsidian.PluginSettingTab {
       .setName(t('settings.linksProp'))
       .setDesc(t('settings.linksPropDesc'))
       .addText((tx) => tx
-        .setPlaceholder(FORK_FEATURES.frontmatterLinks.DEFAULT_LINKS_PROPERTY)
-        .setValue(this.plugin.settings.linksProperty || FORK_FEATURES.frontmatterLinks.DEFAULT_LINKS_PROPERTY)
+        .setPlaceholder(FORK_FEATURES.frontmatterLinks.DEFAULT_CALLOUT_TITLE)
+        .setValue(this.plugin.settings.calloutTitle || FORK_FEATURES.frontmatterLinks.DEFAULT_CALLOUT_TITLE)
         .onChange(async (value) => {
           const clean = value.trim();
-          this.plugin.settings.linksProperty = clean || FORK_FEATURES.frontmatterLinks.DEFAULT_LINKS_PROPERTY;
+          this.plugin.settings.calloutTitle = clean || FORK_FEATURES.frontmatterLinks.DEFAULT_CALLOUT_TITLE;
           await this.plugin.saveSettings();
         }));
   }
@@ -3842,8 +3916,8 @@ class CultCanvasPlugin extends obsidian.Plugin {
     this.settings.markerColor = markerColorSetting(this.settings.markerColor) || DEFAULT_SETTINGS.markerColor;
     this.settings.markerRecentColors = addRecentColor(this.settings.markerRecentColors, null);
     this.settings.styleDefaults = { ...(this.settings.styleDefaults || {}) };
-    if (!this.settings.linksProperty || FORK_FEATURES.frontmatterLinks.LEGACY_LINKS_PROPERTIES.includes(this.settings.linksProperty)) {
-      this.settings.linksProperty = FORK_FEATURES.frontmatterLinks.DEFAULT_LINKS_PROPERTY;
+    if (!this.settings.calloutTitle || !String(this.settings.calloutTitle).trim()) {
+      this.settings.calloutTitle = FORK_FEATURES.frontmatterLinks.DEFAULT_CALLOUT_TITLE;
     }
     if (!STRINGS[this.settings.language]) this.settings.language = DEFAULT_SETTINGS.language;
     setLanguage(this.settings.language);

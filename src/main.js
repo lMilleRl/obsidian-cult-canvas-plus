@@ -148,7 +148,7 @@ const MOD_LABEL = IS_MAC ? '⌘' : 'Ctrl';
 // styleDefaults: element kind -> its last applied style (see styleKindOf and styleSnapshot)
 // language: interface language, a key of STRINGS
 // markerColor: a MARKER_COLORS id or a colour of one's own '#RRGGBB'; markerRecentColors: the own colours, newest first
-const DEFAULT_SETTINGS = { language: 'ru', markerColor: 'red', markerRecentColors: [], markerWidth: MARKER_WIDTH.def, shape: 'rect', minimap: true, gridDefaultApplied: false, autoSnapArrows: true, autoLinkNotes: true, linksProperty: 'scheme_links', styleDefaults: {} };
+const DEFAULT_SETTINGS = { language: 'ru', markerColor: 'red', markerRecentColors: [], markerWidth: MARKER_WIDTH.def, shape: 'rect', minimap: true, gridDefaultApplied: false, autoSnapArrows: true, autoLinkNotes: true, calloutTitle: 'Scheme links', styleDefaults: {} };
 
 // ---------------------------------------------------------------- interface text
 
@@ -195,13 +195,13 @@ const STRINGS = {
     'settings.autoSnap': 'Auto-snap arrows', 'settings.autoSnapDesc': 'Automatically attach arrows to the closest side when cards move or resize.',
     'menu.lockSides': 'Lock arrow sides', 'menu.unlockSides': 'Unlock arrow sides (auto-snap)',
     'popup.edgeLock': 'Lock arrow sides', 'popup.edgeUnlock': 'Auto-snap arrow sides',
-    'settings.autoLink': 'Auto-link notes in scheme_links', 'settings.autoLinkDesc': 'Automatically record bidirectional scheme links (with arrow labels) in YAML frontmatter when arrows connect two Markdown notes.',
-    'settings.linksProp': 'Scheme links property name', 'settings.linksPropDesc': 'YAML frontmatter list property used for bidirectional scheme links (default: scheme_links).',
+    'settings.autoLink': 'Auto-link notes in Scheme links block', 'settings.autoLinkDesc': 'Automatically maintain a collapsed Markdown callout block at the bottom of connected .md notes with clickable [[scheme]], [[from]], and [[to]] links.',
+    'settings.linksProp': 'Callout block title', 'settings.linksPropDesc': 'Title of the collapsed [!info]- callout block appended to linked notes (default: Scheme links).',
     'toolbar.autoLinkOn': 'Auto-links: on (hold Alt to skip)', 'toolbar.autoLinkOff': 'Auto-links: off (dashed arrows)',
     'badge.unlinked': 'No link',
-    'menu.linkEdge': 'Link in scheme_links', 'menu.unlinkEdge': 'Unlink from scheme_links',
-    'popup.edgeLink': 'Link in scheme_links', 'popup.edgeUnlink': 'Unlink from scheme_links',
-    'notice.linked': 'scheme_links: {a} <-> {b}', 'notice.unlinked': 'Unlinked: {a} / {b}', 'notice.linkUpdated': 'scheme_links updated: {a} <-> {b}',
+    'menu.linkEdge': 'Link in Scheme links block', 'menu.unlinkEdge': 'Unlink from Scheme links block',
+    'popup.edgeLink': 'Link in Scheme links block', 'popup.edgeUnlink': 'Unlink from Scheme links block',
+    'notice.linked': 'Linked: {a} <-> {b}', 'notice.unlinked': 'Unlinked: {a} / {b}', 'notice.linkUpdated': 'Link updated: {a} <-> {b}',
     'command.autoLink': 'Toggle auto-links for new arrows',
     'toolbar.exportJson': 'Export graph to JSON',
     'command.exportJson': 'Export canvas graph to JSON',
@@ -249,14 +249,14 @@ const STRINGS = {
     'settings.autoSnap': 'Авто-привязка стрелок', 'settings.autoSnapDesc': 'Автоматически перецеплять стрелки к ближайшей стороне карточки при перемещении и ресайзе.',
     'menu.lockSides': 'Зафиксировать стороны стрелки', 'menu.unlockSides': 'Авто-привязка сторон', 
     'popup.edgeLock': 'Зафиксировать стороны', 'popup.edgeUnlock': 'Авто-привязка сторон',
-    'settings.autoLink': 'Авто-связи в scheme_links', 'settings.autoLinkDesc': 'Автоматически записывать двусторонние связи (с подписью стрелки) в YAML-свойство при соединении двух .md-заметок.',
-    'settings.linksProp': 'Имя свойства связей', 'settings.linksPropDesc': 'YAML-свойство списка, куда записываются связи со схем (по умолчанию: scheme_links).',
+    'settings.autoLink': 'Авто-связи в блоке Scheme links', 'settings.autoLinkDesc': 'Автоматически обновлять свёрнутый callout-блок внизу связанных .md-заметок с кликабельными ссылками [[схема]], [[откуда]] и [[куда]].',
+    'settings.linksProp': 'Заголовок блока связей', 'settings.linksPropDesc': 'Заголовок свёрнутого [!info]- callout-блока внизу заметок (по умолчанию: Scheme links).',
     'toolbar.autoLinkOn': 'Авто-связи: вкл (Alt - без связи)', 'toolbar.autoLinkOff': 'Авто-связи: выкл (пунктир)',
     'badge.unlinked': 'Без связи',
-    'menu.linkEdge': 'Привязать в scheme_links', 'menu.unlinkEdge': 'Отвязать от scheme_links',
-    'popup.edgeLink': 'Привязать в scheme_links', 'popup.edgeUnlink': 'Отвязать от scheme_links',
-    'notice.linked': 'scheme_links: {a} <-> {b}', 'notice.unlinked': 'Связь убрана: {a} / {b}', 'notice.linkUpdated': 'scheme_links обновлён: {a} <-> {b}',
-    'command.autoLink': 'Авто-связи в scheme_links: вкл/выкл',
+    'menu.linkEdge': 'Добавить в блок связей', 'menu.unlinkEdge': 'Убрать из блока связей',
+    'popup.edgeLink': 'Добавить в блок связей', 'popup.edgeUnlink': 'Убрать из блока связей',
+    'notice.linked': 'Связь добавлена: {a} <-> {b}', 'notice.unlinked': 'Связь убрана: {a} / {b}', 'notice.linkUpdated': 'Связь обновлена: {a} <-> {b}',
+    'command.autoLink': 'Авто-связи в блоке Scheme links: вкл/выкл',
     'toolbar.exportJson': 'Экспорт графа в JSON',
     'command.exportJson': 'Экспорт графа доски в JSON',
     'notice.exportedJson': 'Граф сохранён: {path}',
@@ -2332,8 +2332,8 @@ class Board {
     this.edgeSyncSnapshot = nextSnap;
     if (!ops.length) return;
 
-    const propName = this.plugin.settings.linksProperty || FORK_FEATURES.frontmatterLinks.DEFAULT_LINKS_PROPERTY;
-    const applied = await FORK_FEATURES.frontmatterLinks.applyFrontmatterLinkOps(this.plugin.app, ops, propName);
+    const calloutTitle = this.plugin.settings.calloutTitle || FORK_FEATURES.frontmatterLinks.DEFAULT_CALLOUT_TITLE;
+    const applied = await FORK_FEATURES.frontmatterLinks.syncCanvasCalloutLinks(this.plugin.app, ops, nextSnap, scheme, calloutTitle);
     if (!applied.length) return;
     const last = applied[applied.length - 1];
     const key = last.type === 'remove' ? 'notice.unlinked' : last.type === 'replace' ? 'notice.linkUpdated' : 'notice.linked';
@@ -3218,11 +3218,11 @@ class SettingsTab extends obsidian.PluginSettingTab {
       .setName(t('settings.linksProp'))
       .setDesc(t('settings.linksPropDesc'))
       .addText((tx) => tx
-        .setPlaceholder(FORK_FEATURES.frontmatterLinks.DEFAULT_LINKS_PROPERTY)
-        .setValue(this.plugin.settings.linksProperty || FORK_FEATURES.frontmatterLinks.DEFAULT_LINKS_PROPERTY)
+        .setPlaceholder(FORK_FEATURES.frontmatterLinks.DEFAULT_CALLOUT_TITLE)
+        .setValue(this.plugin.settings.calloutTitle || FORK_FEATURES.frontmatterLinks.DEFAULT_CALLOUT_TITLE)
         .onChange(async (value) => {
           const clean = value.trim();
-          this.plugin.settings.linksProperty = clean || FORK_FEATURES.frontmatterLinks.DEFAULT_LINKS_PROPERTY;
+          this.plugin.settings.calloutTitle = clean || FORK_FEATURES.frontmatterLinks.DEFAULT_CALLOUT_TITLE;
           await this.plugin.saveSettings();
         }));
   }
@@ -3236,8 +3236,8 @@ class CultCanvasPlugin extends obsidian.Plugin {
     this.settings.markerColor = markerColorSetting(this.settings.markerColor) || DEFAULT_SETTINGS.markerColor;
     this.settings.markerRecentColors = addRecentColor(this.settings.markerRecentColors, null);
     this.settings.styleDefaults = { ...(this.settings.styleDefaults || {}) };
-    if (!this.settings.linksProperty || FORK_FEATURES.frontmatterLinks.LEGACY_LINKS_PROPERTIES.includes(this.settings.linksProperty)) {
-      this.settings.linksProperty = FORK_FEATURES.frontmatterLinks.DEFAULT_LINKS_PROPERTY;
+    if (!this.settings.calloutTitle || !String(this.settings.calloutTitle).trim()) {
+      this.settings.calloutTitle = FORK_FEATURES.frontmatterLinks.DEFAULT_CALLOUT_TITLE;
     }
     if (!STRINGS[this.settings.language]) this.settings.language = DEFAULT_SETTINGS.language;
     setLanguage(this.settings.language);
