@@ -1,0 +1,16 @@
+{
+  "name": "obsidian-cult-canvas-fork",
+  "version": "0.4.0",
+  "private": true,
+  "description": "Fork of Cult Canvas (v0.3.1 by Saneety / Anton Ruban) with auto-snapping arrows, bidirectional frontmatter 'связи' sync, mobile support, gamedev presets, and JSON graph export.",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "test": "node --test main.test.js && vitest run",
+    "test:upstream": "node --test main.test.js",
+    "test:unit": "vitest run"
+  },
+  "devDependencies": {
+    "esbuild": "^0.25.0",
+    "vitest": "^3.0.0"
+  }
+}

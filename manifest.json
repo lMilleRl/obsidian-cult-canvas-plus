@@ -1,10 +1,10 @@
 {
-  "id": "cult-canvas",
-  "name": "Cult Canvas",
-  "version": "0.3.1",
+  "id": "cult-canvas-fork",
+  "name": "Cult Canvas Fork",
+  "version": "0.4.0",
   "minAppVersion": "1.15.0",
-  "description": "Turn canvases into a whiteboard: sticky notes, shapes, a freehand marker, frames, layers, a minimap and a context menu. Needs Advanced Canvas.",
-  "author": "Saneety",
-  "authorUrl": "https://github.com/Saneety",
+  "description": "Fork of Cult Canvas (v0.3.1 by Saneety) with auto-snapping arrows, bidirectional frontmatter links, mobile support, gamedev presets, and JSON graph export. Needs Advanced Canvas.",
+  "author": "Mark Kutsenosov (fork of Cult Canvas by Saneety)",
+  "authorUrl": "https://github.com/Saneety/cult-canvas",
   "isDesktopOnly": true
 }
