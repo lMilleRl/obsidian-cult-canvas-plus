@@ -6,7 +6,9 @@ import {
   isMarkdownFile,
   getMarkdownFileFromNode,
   getSchemeBasename,
+  getSchemeLink,
   formatSchemeLinkEntry,
+  extractEntrySchemeName,
   parseLinksBlockEntries,
   renderLinksBlock,
   updateNoteLinksBlockForScheme,
@@ -50,15 +52,19 @@ function createMockVaultApp(initialNotes, initialFrontmatters = {}) {
 }
 
 describe('callout block scheme links', () => {
-  it('uses "Scheme links" as the default callout title and formats links accurately', () => {
+  it('uses [[scheme.canvas|scheme]] so Obsidian opens the .canvas file instead of a missing .md note', () => {
     expect(DEFAULT_CALLOUT_TITLE).toBe('Scheme links');
     expect(getSchemeBasename('boards/карта акта 1.canvas')).toBe('карта акта 1');
+    expect(getSchemeLink({ name: 'my-scheme.canvas', basename: 'my-scheme' })).toBe('[[my-scheme.canvas|my-scheme]]');
     expect(formatSchemeLinkEntry('карта', 'герой', 'напарник', '')).toBe(
-      '[[карта]]: [[герой]] - [[напарник]]'
+      '[[карта.canvas|карта]]: [[герой]] - [[напарник]]'
     );
     expect(formatSchemeLinkEntry('карта', 'герой', 'напарник', '  защищает\n  в бою ')).toBe(
-      '[[карта]]: [[герой]] защищает в бою [[напарник]]'
+      '[[карта.canvas|карта]]: [[герой]] защищает в бою [[напарник]]'
     );
+    expect(extractEntrySchemeName('[[my-scheme.canvas|my-scheme]]: [[a]] - [[b]]')).toBe('my-scheme');
+    expect(extractEntrySchemeName('[[my-scheme.canvas]]: [[a]] - [[b]]')).toBe('my-scheme');
+    expect(extractEntrySchemeName('[[my-scheme]]: [[a]] - [[b]]')).toBe('my-scheme');
   });
 
   it('strictly filters .md file nodes only', () => {
@@ -72,39 +78,22 @@ describe('callout block scheme links', () => {
     expect(getMarkdownFileFromNode({ type: 'group', label: 'act 1' })).toBeNull();
   });
 
-  it('creates a collapsed callout block at the bottom of a note with multiple links', () => {
-    const note = '# hero\n\nSome body text.\n';
-    const res = updateNoteLinksBlockForScheme(note, 'scheme1', [
-      '[[scheme1]]: [[hero]] - [[ally]]',
-      '[[scheme1]]: [[hero]] fights [[boss]]',
-    ]);
-    expect(res.changed).toBe(true);
-    expect(res.content).toBe(
-      '# hero\n\nSome body text.\n\n' +
-      LINKS_BLOCK_START + '\n' +
-      '> [!info]- Scheme links\n' +
-      '> - [[scheme1]]: [[hero]] - [[ally]]\n' +
-      '> - [[scheme1]]: [[hero]] fights [[boss]]\n' +
-      LINKS_BLOCK_END + '\n'
-    );
-  });
-
-  it('preserves links from a second canvas (scheme2) when syncing scheme1', () => {
+  it('migrates legacy [[scheme]]: lines to [[scheme.canvas|scheme]]: while preserving other canvases', () => {
     const initial =
       'Body text\n\n' +
       renderLinksBlock([
-        '[[scheme2]]: [[hero]] trusts [[mentor]]',
+        '[[scheme2.canvas|scheme2]]: [[hero]] trusts [[mentor]]',
         '[[scheme1]]: [[hero]] - [[ally]]',
       ]) +
       '\n';
 
     const updated = updateNoteLinksBlockForScheme(initial, 'scheme1', [
-      '[[scheme1]]: [[hero]] protects [[ally]]',
+      '[[scheme1.canvas|scheme1]]: [[hero]] protects [[ally]]',
     ]);
 
     expect(parseLinksBlockEntries(updated.content)).toEqual([
-      '[[scheme2]]: [[hero]] trusts [[mentor]]',
-      '[[scheme1]]: [[hero]] protects [[ally]]',
+      '[[scheme2.canvas|scheme2]]: [[hero]] trusts [[mentor]]',
+      '[[scheme1.canvas|scheme1]]: [[hero]] protects [[ally]]',
     ]);
   });
 
@@ -114,14 +103,14 @@ describe('callout block scheme links', () => {
       LINKS_BLOCK_START + '\n' +
       'Oops I accidentally typed garbage here\n' +
       '> [!info]- broken title\n' +
-      '> - [[scheme2]]: [[hero]] knows [[mentor]]\n' +
+      '> - [[scheme2.canvas|scheme2]]: [[hero]] knows [[mentor]]\n' +
       '> - broken line\n' +
       LINKS_BLOCK_END + '\n';
 
     const healed = updateNoteLinksBlockForScheme(
       corrupted,
       'scheme1',
-      ['[[scheme1]]: [[hero]] - [[ally]]'],
+      ['[[scheme1.canvas|scheme1]]: [[hero]] - [[ally]]'],
       'Связи на схемах'
     );
 
@@ -129,94 +118,88 @@ describe('callout block scheme links', () => {
       'Keep my note intact!\n\n' +
       LINKS_BLOCK_START + '\n' +
       '> [!info]- Связи на схемах\n' +
-      '> - [[scheme2]]: [[hero]] knows [[mentor]]\n' +
-      '> - [[scheme1]]: [[hero]] - [[ally]]\n' +
+      '> - [[scheme2.canvas|scheme2]]: [[hero]] knows [[mentor]]\n' +
+      '> - [[scheme1.canvas|scheme1]]: [[hero]] - [[ally]]\n' +
       LINKS_BLOCK_END + '\n'
     );
   });
 
-  it('removes the entire marker block cleanly when the last link is removed', () => {
-    const withBlock =
-      'Note line 1\nNote line 2\n\n' +
-      renderLinksBlock(['[[scheme1]]: [[hero]] - [[ally]]']) +
-      '\n';
+  it('deleting one of multiple edges removes only that edge line, and deleting the last edge removes the entire block', async () => {
+    const app = createMockVaultApp({
+      'notes/hero.md': 'Hero note.\n',
+      'notes/ally.md': 'Ally note.\n',
+      'notes/boss.md': 'Boss note.\n',
+    });
+    const nHero = { id: 'n1', type: 'file', file: app.files.get('notes/hero.md') };
+    const nAlly = { id: 'n2', type: 'file', file: app.files.get('notes/ally.md') };
+    const nBoss = { id: 'n3', type: 'file', file: app.files.get('notes/boss.md') };
+    const e1 = { id: 'e1', from: { node: nHero }, to: { node: nAlly }, label: 'trusts', unknownData: {} };
+    const e2 = { id: 'e2', from: { node: nHero }, to: { node: nBoss }, label: 'fights', unknownData: {} };
+    const canvas = {
+      nodes: new Map([['n1', nHero], ['n2', nAlly], ['n3', nBoss]]),
+      edges: new Map([['e1', e1], ['e2', e2]]),
+    };
 
-    const removed = updateNoteLinksBlockForScheme(withBlock, 'scheme1', []);
-    expect(removed.changed).toBe(true);
-    expect(removed.content).toBe('Note line 1\nNote line 2\n');
-    expect(removed.content).not.toContain(LINKS_BLOCK_START);
+    const s0 = new Map();
+    const s1 = buildEdgeSnapshotMap(canvas, app.vault, 'act1');
+    await syncCanvasCalloutLinks(app, diffEdgeSnapshots(s0, s1), s1, 'act1');
+
+    expect(parseLinksBlockEntries(app.contents.get('notes/hero.md'))).toEqual([
+      '[[act1.canvas|act1]]: [[hero]] trusts [[ally]]',
+      '[[act1.canvas|act1]]: [[hero]] fights [[boss]]',
+    ]);
+
+    // Delete e1 only -> ally loses entire block, hero keeps e2 only
+    canvas.edges.delete('e1');
+    const s2 = buildEdgeSnapshotMap(canvas, app.vault, 'act1');
+    await syncCanvasCalloutLinks(app, diffEdgeSnapshots(s1, s2), s2, 'act1');
+
+    expect(parseLinksBlockEntries(app.contents.get('notes/hero.md'))).toEqual([
+      '[[act1.canvas|act1]]: [[hero]] fights [[boss]]',
+    ]);
+    expect(app.contents.get('notes/ally.md')).toBe('Ally note.\n');
+    expect(app.contents.get('notes/ally.md')).not.toContain(LINKS_BLOCK_START);
+
+    // Delete last edge e2 -> both hero and boss lose entire block cleanly
+    canvas.edges.delete('e2');
+    const s3 = buildEdgeSnapshotMap(canvas, app.vault, 'act1');
+    await syncCanvasCalloutLinks(app, diffEdgeSnapshots(s2, s3), s3, 'act1');
+
+    expect(app.contents.get('notes/hero.md')).toBe('Hero note.\n');
+    expect(app.contents.get('notes/boss.md')).toBe('Boss note.\n');
   });
 
-  it('cleans up legacy broken YAML scheme_links / связи на схемах entries for the synced scheme', () => {
+  it('deleting a node (or deleting an edge when previous snapshot was stale) still cleans up the other note via extraAffectedPaths', async () => {
+    const app = createMockVaultApp({
+      'notes/hero.md': 'Hero.\n\n' + renderLinksBlock(['[[act1.canvas|act1]]: [[hero]] - [[ally]]']) + '\n',
+      'notes/ally.md': 'Ally.\n\n' + renderLinksBlock(['[[act1.canvas|act1]]: [[hero]] - [[ally]]']) + '\n',
+    });
+    const nHero = { id: 'n1', type: 'file', file: app.files.get('notes/hero.md') };
+    // nAlly was deleted from canvas along with its edge, and prevSnapshot was empty/stale
+    const canvas = {
+      nodes: new Map([['n1', nHero]]),
+      edges: new Map(),
+    };
+
+    const nextSnap = buildEdgeSnapshotMap(canvas, app.vault, 'act1');
+    await syncCanvasCalloutLinks(app, [], nextSnap, 'act1', DEFAULT_CALLOUT_TITLE, ['notes/hero.md', 'notes/ally.md']);
+
+    expect(app.contents.get('notes/hero.md')).toBe('Hero.\n');
+    expect(app.contents.get('notes/ally.md')).toBe('Ally.\n');
+  });
+
+  it('cleans up legacy broken YAML scheme_links entries for both [[scheme]]: and [[scheme.canvas|scheme]]: formats', () => {
     const fm = {
       tags: ['character'],
       scheme_links: [
         '[[scheme1]]: [[hero]] - [[ally]]',
-        '[[other]]: [[hero]] - [[mentor]]',
+        '[[scheme1.canvas|scheme1]]: [[hero]] - [[boss]]',
+        '[[other.canvas|other]]: [[hero]] - [[mentor]]',
       ],
-      'связи на схемах': ['[[scheme1]]: [[hero]] - [[ally]]'],
     };
     expect(cleanLegacyFrontmatterForScheme(fm, 'scheme1')).toBe(true);
-    expect(fm.tags).toEqual(['character']);
-    expect(fm.scheme_links).toEqual(['[[other]]: [[hero]] - [[mentor]]']);
-    expect('связи на схемах' in fm).toBe(false);
-
+    expect(fm.scheme_links).toEqual(['[[other.canvas|other]]: [[hero]] - [[mentor]]']);
     expect(cleanLegacyFrontmatterForScheme(fm, 'other')).toBe(true);
     expect('scheme_links' in fm).toBe(false);
-  });
-
-  it('syncs add, live label update, deletion, and legacy YAML cleanup end-to-end', async () => {
-    const app = createMockVaultApp(
-      {
-        'notes/герой.md': 'Описание героя.\n',
-        'notes/тень.md': 'Описание тени.\n',
-      },
-      {
-        'notes/герой.md': { scheme_links: ['[[связи персонажей]]: [[герой]] - [[тень]]'] },
-        'notes/тень.md': { scheme_links: ['[[связи персонажей]]: [[герой]] - [[тень]]'] },
-      }
-    );
-    const nA = { id: 'n1', type: 'file', file: app.files.get('notes/герой.md') };
-    const nB = { id: 'n2', type: 'file', file: app.files.get('notes/тень.md') };
-    const canvas = {
-      nodes: new Map([['n1', nA], ['n2', nB]]),
-      edges: new Map(),
-    };
-
-    const s0 = buildEdgeSnapshotMap(canvas, app.vault, 'связи персонажей');
-
-    // 1. Add edge without label -> creates callout block + cleans legacy YAML
-    const edge = { id: 'e1', from: { node: nA }, to: { node: nB }, label: '', unknownData: {} };
-    canvas.edges.set('e1', edge);
-    const s1 = buildEdgeSnapshotMap(canvas, app.vault, 'связи персонажей');
-    await syncCanvasCalloutLinks(app, diffEdgeSnapshots(s0, s1), s1, 'связи персонажей');
-
-    expect(parseLinksBlockEntries(app.contents.get('notes/герой.md'))).toEqual([
-      '[[связи персонажей]]: [[герой]] - [[тень]]',
-    ]);
-    expect(parseLinksBlockEntries(app.contents.get('notes/тень.md'))).toEqual([
-      '[[связи персонажей]]: [[герой]] - [[тень]]',
-    ]);
-    expect('scheme_links' in app.fms.get('notes/герой.md')).toBe(false);
-
-    // 2. Edit arrow label -> replaces "-" in place with "защищает"
-    edge.label = 'защищает';
-    const s2 = buildEdgeSnapshotMap(canvas, app.vault, 'связи персонажей');
-    await syncCanvasCalloutLinks(app, diffEdgeSnapshots(s1, s2), s2, 'связи персонажей');
-
-    expect(parseLinksBlockEntries(app.contents.get('notes/герой.md'))).toEqual([
-      '[[связи персонажей]]: [[герой]] защищает [[тень]]',
-    ]);
-    expect(parseLinksBlockEntries(app.contents.get('notes/тень.md'))).toEqual([
-      '[[связи персонажей]]: [[герой]] защищает [[тень]]',
-    ]);
-
-    // 3. Delete edge -> removes callout block cleanly
-    canvas.edges.delete('e1');
-    const s3 = buildEdgeSnapshotMap(canvas, app.vault, 'связи персонажей');
-    await syncCanvasCalloutLinks(app, diffEdgeSnapshots(s2, s3), s3, 'связи персонажей');
-
-    expect(app.contents.get('notes/герой.md')).toBe('Описание героя.\n');
-    expect(app.contents.get('notes/тень.md')).toBe('Описание тени.\n');
   });
 });

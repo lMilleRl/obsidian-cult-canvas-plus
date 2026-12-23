@@ -224,6 +224,7 @@ var FORK_FEATURES = (() => {
     getMarkdownFileFromNode: () => getMarkdownFileFromNode,
     getNoteBasename: () => getNoteBasename,
     getSchemeBasename: () => getSchemeBasename,
+    getSchemeLink: () => getSchemeLink,
     isMarkdownFile: () => isMarkdownFile,
     isUnlinkedEdge: () => isUnlinkedEdge,
     normalizeEdgeLabel: () => normalizeEdgeLabel,
@@ -288,12 +289,25 @@ var FORK_FEATURES = (() => {
       if (typeof canvasFileOrPath.basename === "string" && canvasFileOrPath.basename.length > 0) {
         return canvasFileOrPath.basename;
       }
-      canvasFileOrPath = canvasFileOrPath.path || "";
+      canvasFileOrPath = canvasFileOrPath.name || canvasFileOrPath.path || "";
     }
     if (typeof canvasFileOrPath !== "string") return "";
     const slash = Math.max(canvasFileOrPath.lastIndexOf("/"), canvasFileOrPath.lastIndexOf("\\"));
     const fileName = slash >= 0 ? canvasFileOrPath.slice(slash + 1) : canvasFileOrPath;
     return fileName.replace(/\.canvas$/i, "");
+  }
+  function getSchemeLink(canvasFileOrPath) {
+    const basename = getSchemeBasename(canvasFileOrPath);
+    if (!basename) return "";
+    let fileName = basename + ".canvas";
+    if (canvasFileOrPath && typeof canvasFileOrPath === "object" && typeof canvasFileOrPath.name === "string" && canvasFileOrPath.name.toLowerCase().endsWith(".canvas")) {
+      fileName = canvasFileOrPath.name;
+    } else if (typeof canvasFileOrPath === "string") {
+      const slash = Math.max(canvasFileOrPath.lastIndexOf("/"), canvasFileOrPath.lastIndexOf("\\"));
+      const rawName = slash >= 0 ? canvasFileOrPath.slice(slash + 1) : canvasFileOrPath;
+      if (rawName.toLowerCase().endsWith(".canvas")) fileName = rawName;
+    }
+    return "[[" + fileName + "|" + basename + "]]";
   }
   function normalizeEdgeLabel(rawLabel) {
     if (typeof rawLabel !== "string") return "";
@@ -308,18 +322,22 @@ var FORK_FEATURES = (() => {
     }
     return "";
   }
-  function formatSchemeLinkEntry(schemeName, fromNoteName, toNoteName, rawLabel = "") {
-    const scheme = String(schemeName || "").trim();
+  function formatSchemeLinkEntry(schemeFileOrName, fromNoteName, toNoteName, rawLabel = "") {
+    const schemeLink = getSchemeLink(schemeFileOrName);
     const from = String(fromNoteName || "").trim();
     const to = String(toNoteName || "").trim();
-    if (!scheme || !from || !to) return "";
+    if (!schemeLink || !from || !to) return "";
     const label = normalizeEdgeLabel(rawLabel);
-    return label ? "[[" + scheme + "]]: [[" + from + "]] " + label + " [[" + to + "]]" : "[[" + scheme + "]]: [[" + from + "]] - [[" + to + "]]";
+    return label ? schemeLink + ": [[" + from + "]] " + label + " [[" + to + "]]" : schemeLink + ": [[" + from + "]] - [[" + to + "]]";
   }
   function extractEntrySchemeName(entry) {
     if (typeof entry !== "string") return "";
     const m = entry.trim().match(/^\[\[([^\]]+)\]\]:\s*/);
-    return m ? m[1] : "";
+    if (!m) return "";
+    const raw = m[1];
+    const pipe = raw.indexOf("|");
+    const target = (pipe >= 0 ? raw.slice(0, pipe) : raw).trim();
+    return getSchemeBasename(target);
   }
   function parseLinksBlockEntries(markdown) {
     if (typeof markdown !== "string" || !markdown) return [];
@@ -363,11 +381,12 @@ var FORK_FEATURES = (() => {
     ];
     return lines.join("\n");
   }
-  function updateNoteLinksBlockForScheme(markdown, schemeName, nextSchemeEntries = [], calloutTitle = DEFAULT_CALLOUT_TITLE) {
+  function updateNoteLinksBlockForScheme(markdown, schemeFileOrName, nextSchemeEntries = [], calloutTitle = DEFAULT_CALLOUT_TITLE) {
     const source = typeof markdown === "string" ? markdown : "";
     const eol = source.includes("\r\n") ? "\r\n" : "\n";
+    const schemeBasename = getSchemeBasename(schemeFileOrName);
     const existing = parseLinksBlockEntries(source);
-    const preserved = existing.filter((entry) => extractEntrySchemeName(entry) !== schemeName);
+    const preserved = existing.filter((entry) => extractEntrySchemeName(entry) !== schemeBasename);
     const combined = [...preserved];
     const seen = new Set(preserved);
     for (const entry of nextSchemeEntries || []) {
@@ -437,9 +456,10 @@ var FORK_FEATURES = (() => {
     if (fromFile.path && toFile.path && fromFile.path === toFile.path) return null;
     return { fromFile, toFile };
   }
-  function buildEdgeSnapshotMap(canvas, vault, schemeName) {
+  function buildEdgeSnapshotMap(canvas, vault, schemeFileOrName) {
     const map = /* @__PURE__ */ new Map();
-    if (!canvas || !canvas.edges || !schemeName) return map;
+    const schemeBasename = getSchemeBasename(schemeFileOrName);
+    if (!canvas || !canvas.edges || !schemeBasename) return map;
     for (const edge of canvas.edges.values()) {
       if (!edge || !edge.id) continue;
       const pair = getEdgeMarkdownPair(edge, vault, canvas);
@@ -447,7 +467,7 @@ var FORK_FEATURES = (() => {
       const fromName = getNoteBasename(pair.fromFile);
       const toName = getNoteBasename(pair.toFile);
       const label = getEdgeLabel(edge);
-      const entry = formatSchemeLinkEntry(schemeName, fromName, toName, label);
+      const entry = formatSchemeLinkEntry(schemeFileOrName, fromName, toName, label);
       if (!entry) continue;
       map.set(edge.id, {
         id: edge.id,
@@ -535,38 +555,43 @@ var FORK_FEATURES = (() => {
     }
     return ops;
   }
-  function cleanLegacyFrontmatterForScheme(frontmatter, schemeName) {
-    if (!frontmatter || typeof frontmatter !== "object" || !schemeName) return false;
-    const prefix = "[[" + schemeName + "]]:";
+  function cleanLegacyFrontmatterForScheme(frontmatter, schemeFileOrName) {
+    const schemeBasename = getSchemeBasename(schemeFileOrName);
+    if (!frontmatter || typeof frontmatter !== "object" || !schemeBasename) return false;
     let changed = false;
     for (const key of LEGACY_FRONTMATTER_KEYS) {
       if (!(key in frontmatter)) continue;
       const val = frontmatter[key];
       if (Array.isArray(val)) {
-        const next = val.filter((item) => typeof item !== "string" || !item.trim().startsWith(prefix));
+        const next = val.filter((item) => typeof item !== "string" || extractEntrySchemeName(item) !== schemeBasename);
         if (next.length !== val.length) {
           if (next.length === 0) delete frontmatter[key];
           else frontmatter[key] = next;
           changed = true;
         }
-      } else if (typeof val === "string" && val.trim().startsWith(prefix)) {
+      } else if (typeof val === "string" && extractEntrySchemeName(val) === schemeBasename) {
         delete frontmatter[key];
         changed = true;
       }
     }
     return changed;
   }
-  async function syncCanvasCalloutLinks(app, ops, nextSnapshot, schemeName, calloutTitle = DEFAULT_CALLOUT_TITLE) {
-    if (!app || !app.vault || !schemeName || !Array.isArray(ops) || ops.length === 0) {
-      return [];
-    }
+  async function syncCanvasCalloutLinks(app, ops, nextSnapshot, schemeFileOrName, calloutTitle = DEFAULT_CALLOUT_TITLE, extraAffectedPaths = null) {
+    const schemeBasename = getSchemeBasename(schemeFileOrName);
+    if (!app || !app.vault || !schemeBasename) return [];
     const affectedPaths = /* @__PURE__ */ new Set();
-    for (const op of ops) {
+    for (const op of ops || []) {
       if (op.fromPath) affectedPaths.add(op.fromPath);
       if (op.toPath) affectedPaths.add(op.toPath);
       if (op.oldFromPath) affectedPaths.add(op.oldFromPath);
       if (op.oldToPath) affectedPaths.add(op.oldToPath);
     }
+    if (extraAffectedPaths) {
+      for (const p of extraAffectedPaths) {
+        if (typeof p === "string" && p) affectedPaths.add(p);
+      }
+    }
+    if (affectedPaths.size === 0) return [];
     const entriesByFile = collectNoteEntriesFromSnapshot(nextSnapshot);
     const updatedFiles = /* @__PURE__ */ new Set();
     for (const filePath of affectedPaths) {
@@ -575,7 +600,7 @@ var FORK_FEATURES = (() => {
       if (app.fileManager && typeof app.fileManager.processFrontMatter === "function") {
         try {
           await app.fileManager.processFrontMatter(file, (fm) => {
-            cleanLegacyFrontmatterForScheme(fm, schemeName);
+            cleanLegacyFrontmatterForScheme(fm, schemeBasename);
           });
         } catch (_err) {
         }
@@ -584,13 +609,13 @@ var FORK_FEATURES = (() => {
       let didChange = false;
       if (typeof app.vault.process === "function") {
         await app.vault.process(file, (content) => {
-          const res = updateNoteLinksBlockForScheme(content, schemeName, nextEntries, calloutTitle);
+          const res = updateNoteLinksBlockForScheme(content, schemeBasename, nextEntries, calloutTitle);
           didChange = res.changed;
           return res.content;
         });
       } else if (typeof app.vault.read === "function" && typeof app.vault.modify === "function") {
         const content = await app.vault.read(file);
-        const res = updateNoteLinksBlockForScheme(content, schemeName, nextEntries, calloutTitle);
+        const res = updateNoteLinksBlockForScheme(content, schemeBasename, nextEntries, calloutTitle);
         if (res.changed) {
           await app.vault.modify(file, res.content);
           didChange = true;
@@ -598,7 +623,11 @@ var FORK_FEATURES = (() => {
       }
       if (didChange) updatedFiles.add(filePath);
     }
-    return ops.filter((op) => updatedFiles.has(op.fromPath) || updatedFiles.has(op.toPath) || updatedFiles.has(op.oldFromPath) || updatedFiles.has(op.oldToPath));
+    const matchedOps = (ops || []).filter(
+      (op) => updatedFiles.has(op.fromPath) || updatedFiles.has(op.toPath) || updatedFiles.has(op.oldFromPath) || updatedFiles.has(op.oldToPath)
+    );
+    if (matchedOps.length > 0) return matchedOps;
+    return Array.from(updatedFiles).map((filePath) => ({ type: "sync", filePath }));
   }
 
   // src/features/graph-export.js
@@ -1896,6 +1925,8 @@ class Board {
     this.edgeSyncSnapshot = null;
     this.edgeSyncTimer = null;
     this.edgeSyncQueue = Promise.resolve();
+    this.pendingSyncPaths = new Set();
+    this.knownNotePaths = new Set();
     this.styleSnaps = new Map();
     this.lastSelection = new Set(this.canvas.selection); // to see which cards a selection change left
     this.bend = null; // a bend point being dragged
@@ -2609,10 +2640,17 @@ class Board {
     });
     if (typeof this.canvas.removeEdge === 'function') {
       this.patch(this.canvas, 'removeEdge', (original, board) => function (edge, ...args) {
+        if (edge && !board.importing) board.trackEdgePaths(edge);
         const res = original.call(this, edge, ...args);
-        if (edge && !board.importing) {
-          board.scheduleEdgeLinkSync(40);
-        }
+        if (edge && !board.importing) board.scheduleEdgeLinkSync(30);
+        return res;
+      });
+    }
+    if (typeof this.canvas.removeNode === 'function') {
+      this.patch(this.canvas, 'removeNode', (original, board) => function (node, ...args) {
+        if (node && !board.importing) board.trackNodePaths(node);
+        const res = original.call(this, node, ...args);
+        if (node && !board.importing) board.scheduleEdgeLinkSync(30);
         return res;
       });
     }
@@ -2947,17 +2985,56 @@ class Board {
     }, 2200);
   }
 
-  getSchemeName() {
-    return FORK_FEATURES.frontmatterLinks.getSchemeBasename(this.view && this.view.file);
+  getSchemeFile() {
+    return (this.view && this.view.file) || null;
+  }
+
+  trackEdgePaths(edge) {
+    if (!edge) return;
+    const vault = this.plugin.app.vault;
+    const fromFile = edge.from && FORK_FEATURES.frontmatterLinks.getMarkdownFileFromNode(edge.from.node, vault);
+    const toFile = edge.to && FORK_FEATURES.frontmatterLinks.getMarkdownFileFromNode(edge.to.node, vault);
+    if (fromFile && fromFile.path) {
+      this.pendingSyncPaths.add(fromFile.path);
+      this.knownNotePaths.add(fromFile.path);
+    }
+    if (toFile && toFile.path) {
+      this.pendingSyncPaths.add(toFile.path);
+      this.knownNotePaths.add(toFile.path);
+    }
+  }
+
+  trackNodePaths(node) {
+    if (!node) return;
+    const vault = this.plugin.app.vault;
+    const file = FORK_FEATURES.frontmatterLinks.getMarkdownFileFromNode(node, vault);
+    if (file && file.path) {
+      this.pendingSyncPaths.add(file.path);
+      this.knownNotePaths.add(file.path);
+    }
+    if (this.canvas && this.canvas.edges) {
+      for (const edge of this.canvas.edges.values()) {
+        if (!edge || !edge.from || !edge.to) continue;
+        if (edge.from.node === node || edge.to.node === node) {
+          this.trackEdgePaths(edge);
+        }
+      }
+    }
   }
 
   resetEdgeSyncSnapshot() {
-    const scheme = this.getSchemeName();
+    const schemeFile = this.getSchemeFile();
     this.edgeSyncSnapshot = FORK_FEATURES.frontmatterLinks.buildEdgeSnapshotMap(
       this.canvas,
       this.plugin.app.vault,
-      scheme
+      schemeFile
     );
+    if (this.canvas && this.canvas.nodes) {
+      for (const node of this.canvas.nodes.values()) {
+        const f = FORK_FEATURES.frontmatterLinks.getMarkdownFileFromNode(node, this.plugin.app.vault);
+        if (f && f.path) this.knownNotePaths.add(f.path);
+      }
+    }
   }
 
   scheduleEdgeLinkSync(delay = 80) {
@@ -2967,18 +3044,17 @@ class Board {
       this.edgeSyncTimer = null;
       this.edgeSyncQueue = this.edgeSyncQueue
         .then(() => this.runEdgeLinkSync())
-        .catch((err) => console.error('Cult Canvas Fork: frontmatter link sync failed', err));
+        .catch((err) => console.error('Cult Canvas Fork: callout link sync failed', err));
     }, delay);
   }
 
   async runEdgeLinkSync() {
     const w = this.canvas && this.canvas.wrapperEl;
     if (this.destroyed || this.importing || this.connectingArrow || (w && w.hasClass('is-connecting'))) return;
-    const scheme = this.getSchemeName();
-    if (!scheme) return;
+    const schemeFile = this.getSchemeFile();
+    if (!schemeFile) return;
     if (!this.edgeSyncSnapshot) {
       this.resetEdgeSyncSnapshot();
-      return;
     }
 
     let markedUnlinked = false;
@@ -3006,18 +3082,35 @@ class Board {
     const nextSnap = FORK_FEATURES.frontmatterLinks.buildEdgeSnapshotMap(
       this.canvas,
       this.plugin.app.vault,
-      scheme
+      schemeFile
     );
+    for (const rec of nextSnap.values()) {
+      this.knownNotePaths.add(rec.fromPath);
+      this.knownNotePaths.add(rec.toPath);
+    }
+
     const ops = FORK_FEATURES.frontmatterLinks.diffEdgeSnapshots(this.edgeSyncSnapshot, nextSnap);
     this.edgeSyncSnapshot = nextSnap;
-    if (!ops.length) return;
+
+    const extraPaths = Array.from(this.pendingSyncPaths);
+    this.pendingSyncPaths.clear();
+    if (!ops.length && !extraPaths.length) return;
 
     const calloutTitle = this.plugin.settings.calloutTitle || FORK_FEATURES.frontmatterLinks.DEFAULT_CALLOUT_TITLE;
-    const applied = await FORK_FEATURES.frontmatterLinks.syncCanvasCalloutLinks(this.plugin.app, ops, nextSnap, scheme, calloutTitle);
+    const applied = await FORK_FEATURES.frontmatterLinks.syncCanvasCalloutLinks(
+      this.plugin.app,
+      ops,
+      nextSnap,
+      schemeFile,
+      calloutTitle,
+      extraPaths
+    );
     if (!applied.length) return;
     const last = applied[applied.length - 1];
-    const key = last.type === 'remove' ? 'notice.unlinked' : last.type === 'replace' ? 'notice.linkUpdated' : 'notice.linked';
-    this.showLinkToast(t(key, { a: last.fromName, b: last.toName }));
+    if (last.fromName && last.toName) {
+      const key = last.type === 'remove' ? 'notice.unlinked' : last.type === 'replace' ? 'notice.linkUpdated' : 'notice.linked';
+      this.showLinkToast(t(key, { a: last.fromName, b: last.toName }));
+    }
   }
 
   async toggleEdgesLink(edges) {
@@ -3966,7 +4059,16 @@ class CultCanvasPlugin extends obsidian.Plugin {
     // The text editor of a card is an iframe: give it the board font and the card colour,
     // so the text looks the same while editing as after it (the rest is in styles.css).
     on('advanced-canvas:node-editing-state-changed', (canvas, node, editing) => { if (editing && this.boards.has(canvas)) void this.styleEditor(node); });
-    on('advanced-canvas:node-removed', (canvas) => this.dirtyBoard(canvas));
+    on('advanced-canvas:node-removed', (canvas, node) => {
+      const b = board(canvas);
+      if (b && !b.importing) { b.trackNodePaths(node); b.scheduleEdgeLinkSync(30); }
+      this.dirtyBoard(canvas);
+    });
+    on('advanced-canvas:edge-removed', (canvas, edge) => {
+      const b = board(canvas);
+      if (b && !b.importing) { b.trackEdgePaths(edge); b.scheduleEdgeLinkSync(30); }
+      this.dirtyBoard(canvas);
+    });
     on('advanced-canvas:node-moved', (canvas, node) => {
       const b = board(canvas);
       if (b && !b.importing) b.snapEdgesFor(node ? [node] : null);

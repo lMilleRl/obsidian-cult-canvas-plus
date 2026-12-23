@@ -2,8 +2,8 @@
 // Strictly .md files only. Preserves exact note title casing (including lowercase titles).
 // Format inside <!-- cult-canvas-links:start --> ... <!-- cult-canvas-links:end -->:
 //   > [!info]- Scheme links
-//   > - [[scheme]]: [[from]] - [[to]]
-//   > - [[scheme]]: [[from]] <label> [[to]]
+//   > - [[scheme.canvas|scheme]]: [[from]] - [[to]]
+//   > - [[scheme.canvas|scheme]]: [[from]] <label> [[to]]
 
 export const LINKS_BLOCK_START = '<!-- cult-canvas-links:start -->';
 export const LINKS_BLOCK_END = '<!-- cult-canvas-links:end -->';
@@ -69,12 +69,26 @@ export function getSchemeBasename(canvasFileOrPath) {
     if (typeof canvasFileOrPath.basename === 'string' && canvasFileOrPath.basename.length > 0) {
       return canvasFileOrPath.basename;
     }
-    canvasFileOrPath = canvasFileOrPath.path || '';
+    canvasFileOrPath = canvasFileOrPath.name || canvasFileOrPath.path || '';
   }
   if (typeof canvasFileOrPath !== 'string') return '';
   const slash = Math.max(canvasFileOrPath.lastIndexOf('/'), canvasFileOrPath.lastIndexOf('\\'));
   const fileName = slash >= 0 ? canvasFileOrPath.slice(slash + 1) : canvasFileOrPath;
   return fileName.replace(/\.canvas$/i, '');
+}
+
+export function getSchemeLink(canvasFileOrPath) {
+  const basename = getSchemeBasename(canvasFileOrPath);
+  if (!basename) return '';
+  let fileName = basename + '.canvas';
+  if (canvasFileOrPath && typeof canvasFileOrPath === 'object' && typeof canvasFileOrPath.name === 'string' && canvasFileOrPath.name.toLowerCase().endsWith('.canvas')) {
+    fileName = canvasFileOrPath.name;
+  } else if (typeof canvasFileOrPath === 'string') {
+    const slash = Math.max(canvasFileOrPath.lastIndexOf('/'), canvasFileOrPath.lastIndexOf('\\'));
+    const rawName = slash >= 0 ? canvasFileOrPath.slice(slash + 1) : canvasFileOrPath;
+    if (rawName.toLowerCase().endsWith('.canvas')) fileName = rawName;
+  }
+  return '[[' + fileName + '|' + basename + ']]';
 }
 
 export function normalizeEdgeLabel(rawLabel) {
@@ -92,21 +106,25 @@ export function getEdgeLabel(edge) {
   return '';
 }
 
-export function formatSchemeLinkEntry(schemeName, fromNoteName, toNoteName, rawLabel = '') {
-  const scheme = String(schemeName || '').trim();
+export function formatSchemeLinkEntry(schemeFileOrName, fromNoteName, toNoteName, rawLabel = '') {
+  const schemeLink = getSchemeLink(schemeFileOrName);
   const from = String(fromNoteName || '').trim();
   const to = String(toNoteName || '').trim();
-  if (!scheme || !from || !to) return '';
+  if (!schemeLink || !from || !to) return '';
   const label = normalizeEdgeLabel(rawLabel);
   return label
-    ? '[[' + scheme + ']]: [[' + from + ']] ' + label + ' [[' + to + ']]'
-    : '[[' + scheme + ']]: [[' + from + ']] - [[' + to + ']]';
+    ? schemeLink + ': [[' + from + ']] ' + label + ' [[' + to + ']]'
+    : schemeLink + ': [[' + from + ']] - [[' + to + ']]';
 }
 
 export function extractEntrySchemeName(entry) {
   if (typeof entry !== 'string') return '';
   const m = entry.trim().match(/^\[\[([^\]]+)\]\]:\s*/);
-  return m ? m[1] : '';
+  if (!m) return '';
+  const raw = m[1];
+  const pipe = raw.indexOf('|');
+  const target = (pipe >= 0 ? raw.slice(0, pipe) : raw).trim();
+  return getSchemeBasename(target);
 }
 
 export function parseLinksBlockEntries(markdown) {
@@ -155,12 +173,13 @@ export function renderLinksBlock(entries, calloutTitle = DEFAULT_CALLOUT_TITLE) 
   return lines.join('\n');
 }
 
-export function updateNoteLinksBlockForScheme(markdown, schemeName, nextSchemeEntries = [], calloutTitle = DEFAULT_CALLOUT_TITLE) {
+export function updateNoteLinksBlockForScheme(markdown, schemeFileOrName, nextSchemeEntries = [], calloutTitle = DEFAULT_CALLOUT_TITLE) {
   const source = typeof markdown === 'string' ? markdown : '';
   const eol = source.includes('\r\n') ? '\r\n' : '\n';
+  const schemeBasename = getSchemeBasename(schemeFileOrName);
 
   const existing = parseLinksBlockEntries(source);
-  const preserved = existing.filter((entry) => extractEntrySchemeName(entry) !== schemeName);
+  const preserved = existing.filter((entry) => extractEntrySchemeName(entry) !== schemeBasename);
   const combined = [...preserved];
   const seen = new Set(preserved);
   for (const entry of nextSchemeEntries || []) {
@@ -237,9 +256,10 @@ export function getEdgeMarkdownPair(edge, vault = null, canvas = null) {
   return { fromFile, toFile };
 }
 
-export function buildEdgeSnapshotMap(canvas, vault, schemeName) {
+export function buildEdgeSnapshotMap(canvas, vault, schemeFileOrName) {
   const map = new Map();
-  if (!canvas || !canvas.edges || !schemeName) return map;
+  const schemeBasename = getSchemeBasename(schemeFileOrName);
+  if (!canvas || !canvas.edges || !schemeBasename) return map;
   for (const edge of canvas.edges.values()) {
     if (!edge || !edge.id) continue;
     const pair = getEdgeMarkdownPair(edge, vault, canvas);
@@ -247,7 +267,7 @@ export function buildEdgeSnapshotMap(canvas, vault, schemeName) {
     const fromName = getNoteBasename(pair.fromFile);
     const toName = getNoteBasename(pair.toFile);
     const label = getEdgeLabel(edge);
-    const entry = formatSchemeLinkEntry(schemeName, fromName, toName, label);
+    const entry = formatSchemeLinkEntry(schemeFileOrName, fromName, toName, label);
     if (!entry) continue;
     map.set(edge.id, {
       id: edge.id,
@@ -341,21 +361,21 @@ export function diffEdgeSnapshots(prevMap, nextMap) {
   return ops;
 }
 
-export function cleanLegacyFrontmatterForScheme(frontmatter, schemeName) {
-  if (!frontmatter || typeof frontmatter !== 'object' || !schemeName) return false;
-  const prefix = '[[' + schemeName + ']]:';
+export function cleanLegacyFrontmatterForScheme(frontmatter, schemeFileOrName) {
+  const schemeBasename = getSchemeBasename(schemeFileOrName);
+  if (!frontmatter || typeof frontmatter !== 'object' || !schemeBasename) return false;
   let changed = false;
   for (const key of LEGACY_FRONTMATTER_KEYS) {
     if (!(key in frontmatter)) continue;
     const val = frontmatter[key];
     if (Array.isArray(val)) {
-      const next = val.filter((item) => typeof item !== 'string' || !item.trim().startsWith(prefix));
+      const next = val.filter((item) => typeof item !== 'string' || extractEntrySchemeName(item) !== schemeBasename);
       if (next.length !== val.length) {
         if (next.length === 0) delete frontmatter[key];
         else frontmatter[key] = next;
         changed = true;
       }
-    } else if (typeof val === 'string' && val.trim().startsWith(prefix)) {
+    } else if (typeof val === 'string' && extractEntrySchemeName(val) === schemeBasename) {
       delete frontmatter[key];
       changed = true;
     }
@@ -363,18 +383,30 @@ export function cleanLegacyFrontmatterForScheme(frontmatter, schemeName) {
   return changed;
 }
 
-export async function syncCanvasCalloutLinks(app, ops, nextSnapshot, schemeName, calloutTitle = DEFAULT_CALLOUT_TITLE) {
-  if (!app || !app.vault || !schemeName || !Array.isArray(ops) || ops.length === 0) {
-    return [];
-  }
+export async function syncCanvasCalloutLinks(
+  app,
+  ops,
+  nextSnapshot,
+  schemeFileOrName,
+  calloutTitle = DEFAULT_CALLOUT_TITLE,
+  extraAffectedPaths = null
+) {
+  const schemeBasename = getSchemeBasename(schemeFileOrName);
+  if (!app || !app.vault || !schemeBasename) return [];
 
   const affectedPaths = new Set();
-  for (const op of ops) {
+  for (const op of ops || []) {
     if (op.fromPath) affectedPaths.add(op.fromPath);
     if (op.toPath) affectedPaths.add(op.toPath);
     if (op.oldFromPath) affectedPaths.add(op.oldFromPath);
     if (op.oldToPath) affectedPaths.add(op.oldToPath);
   }
+  if (extraAffectedPaths) {
+    for (const p of extraAffectedPaths) {
+      if (typeof p === 'string' && p) affectedPaths.add(p);
+    }
+  }
+  if (affectedPaths.size === 0) return [];
 
   const entriesByFile = collectNoteEntriesFromSnapshot(nextSnapshot);
   const updatedFiles = new Set();
@@ -388,7 +420,7 @@ export async function syncCanvasCalloutLinks(app, ops, nextSnapshot, schemeName,
     if (app.fileManager && typeof app.fileManager.processFrontMatter === 'function') {
       try {
         await app.fileManager.processFrontMatter(file, (fm) => {
-          cleanLegacyFrontmatterForScheme(fm, schemeName);
+          cleanLegacyFrontmatterForScheme(fm, schemeBasename);
         });
       } catch (_err) {
         // Ignore if file has malformed YAML; still update the callout block safely
@@ -399,13 +431,13 @@ export async function syncCanvasCalloutLinks(app, ops, nextSnapshot, schemeName,
     let didChange = false;
     if (typeof app.vault.process === 'function') {
       await app.vault.process(file, (content) => {
-        const res = updateNoteLinksBlockForScheme(content, schemeName, nextEntries, calloutTitle);
+        const res = updateNoteLinksBlockForScheme(content, schemeBasename, nextEntries, calloutTitle);
         didChange = res.changed;
         return res.content;
       });
     } else if (typeof app.vault.read === 'function' && typeof app.vault.modify === 'function') {
       const content = await app.vault.read(file);
-      const res = updateNoteLinksBlockForScheme(content, schemeName, nextEntries, calloutTitle);
+      const res = updateNoteLinksBlockForScheme(content, schemeBasename, nextEntries, calloutTitle);
       if (res.changed) {
         await app.vault.modify(file, res.content);
         didChange = true;
@@ -414,5 +446,13 @@ export async function syncCanvasCalloutLinks(app, ops, nextSnapshot, schemeName,
     if (didChange) updatedFiles.add(filePath);
   }
 
-  return ops.filter((op) => updatedFiles.has(op.fromPath) || updatedFiles.has(op.toPath) || updatedFiles.has(op.oldFromPath) || updatedFiles.has(op.oldToPath));
+  const matchedOps = (ops || []).filter(
+    (op) =>
+      updatedFiles.has(op.fromPath) ||
+      updatedFiles.has(op.toPath) ||
+      updatedFiles.has(op.oldFromPath) ||
+      updatedFiles.has(op.oldToPath)
+  );
+  if (matchedOps.length > 0) return matchedOps;
+  return Array.from(updatedFiles).map((filePath) => ({ type: 'sync', filePath }));
 }

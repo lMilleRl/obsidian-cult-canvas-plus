@@ -1216,6 +1216,8 @@ class Board {
     this.edgeSyncSnapshot = null;
     this.edgeSyncTimer = null;
     this.edgeSyncQueue = Promise.resolve();
+    this.pendingSyncPaths = new Set();
+    this.knownNotePaths = new Set();
     this.styleSnaps = new Map();
     this.lastSelection = new Set(this.canvas.selection); // to see which cards a selection change left
     this.bend = null; // a bend point being dragged
@@ -1929,10 +1931,17 @@ class Board {
     });
     if (typeof this.canvas.removeEdge === 'function') {
       this.patch(this.canvas, 'removeEdge', (original, board) => function (edge, ...args) {
+        if (edge && !board.importing) board.trackEdgePaths(edge);
         const res = original.call(this, edge, ...args);
-        if (edge && !board.importing) {
-          board.scheduleEdgeLinkSync(40);
-        }
+        if (edge && !board.importing) board.scheduleEdgeLinkSync(30);
+        return res;
+      });
+    }
+    if (typeof this.canvas.removeNode === 'function') {
+      this.patch(this.canvas, 'removeNode', (original, board) => function (node, ...args) {
+        if (node && !board.importing) board.trackNodePaths(node);
+        const res = original.call(this, node, ...args);
+        if (node && !board.importing) board.scheduleEdgeLinkSync(30);
         return res;
       });
     }
@@ -2267,17 +2276,56 @@ class Board {
     }, 2200);
   }
 
-  getSchemeName() {
-    return FORK_FEATURES.frontmatterLinks.getSchemeBasename(this.view && this.view.file);
+  getSchemeFile() {
+    return (this.view && this.view.file) || null;
+  }
+
+  trackEdgePaths(edge) {
+    if (!edge) return;
+    const vault = this.plugin.app.vault;
+    const fromFile = edge.from && FORK_FEATURES.frontmatterLinks.getMarkdownFileFromNode(edge.from.node, vault);
+    const toFile = edge.to && FORK_FEATURES.frontmatterLinks.getMarkdownFileFromNode(edge.to.node, vault);
+    if (fromFile && fromFile.path) {
+      this.pendingSyncPaths.add(fromFile.path);
+      this.knownNotePaths.add(fromFile.path);
+    }
+    if (toFile && toFile.path) {
+      this.pendingSyncPaths.add(toFile.path);
+      this.knownNotePaths.add(toFile.path);
+    }
+  }
+
+  trackNodePaths(node) {
+    if (!node) return;
+    const vault = this.plugin.app.vault;
+    const file = FORK_FEATURES.frontmatterLinks.getMarkdownFileFromNode(node, vault);
+    if (file && file.path) {
+      this.pendingSyncPaths.add(file.path);
+      this.knownNotePaths.add(file.path);
+    }
+    if (this.canvas && this.canvas.edges) {
+      for (const edge of this.canvas.edges.values()) {
+        if (!edge || !edge.from || !edge.to) continue;
+        if (edge.from.node === node || edge.to.node === node) {
+          this.trackEdgePaths(edge);
+        }
+      }
+    }
   }
 
   resetEdgeSyncSnapshot() {
-    const scheme = this.getSchemeName();
+    const schemeFile = this.getSchemeFile();
     this.edgeSyncSnapshot = FORK_FEATURES.frontmatterLinks.buildEdgeSnapshotMap(
       this.canvas,
       this.plugin.app.vault,
-      scheme
+      schemeFile
     );
+    if (this.canvas && this.canvas.nodes) {
+      for (const node of this.canvas.nodes.values()) {
+        const f = FORK_FEATURES.frontmatterLinks.getMarkdownFileFromNode(node, this.plugin.app.vault);
+        if (f && f.path) this.knownNotePaths.add(f.path);
+      }
+    }
   }
 
   scheduleEdgeLinkSync(delay = 80) {
@@ -2287,18 +2335,17 @@ class Board {
       this.edgeSyncTimer = null;
       this.edgeSyncQueue = this.edgeSyncQueue
         .then(() => this.runEdgeLinkSync())
-        .catch((err) => console.error('Cult Canvas Fork: frontmatter link sync failed', err));
+        .catch((err) => console.error('Cult Canvas Fork: callout link sync failed', err));
     }, delay);
   }
 
   async runEdgeLinkSync() {
     const w = this.canvas && this.canvas.wrapperEl;
     if (this.destroyed || this.importing || this.connectingArrow || (w && w.hasClass('is-connecting'))) return;
-    const scheme = this.getSchemeName();
-    if (!scheme) return;
+    const schemeFile = this.getSchemeFile();
+    if (!schemeFile) return;
     if (!this.edgeSyncSnapshot) {
       this.resetEdgeSyncSnapshot();
-      return;
     }
 
     let markedUnlinked = false;
@@ -2326,18 +2373,35 @@ class Board {
     const nextSnap = FORK_FEATURES.frontmatterLinks.buildEdgeSnapshotMap(
       this.canvas,
       this.plugin.app.vault,
-      scheme
+      schemeFile
     );
+    for (const rec of nextSnap.values()) {
+      this.knownNotePaths.add(rec.fromPath);
+      this.knownNotePaths.add(rec.toPath);
+    }
+
     const ops = FORK_FEATURES.frontmatterLinks.diffEdgeSnapshots(this.edgeSyncSnapshot, nextSnap);
     this.edgeSyncSnapshot = nextSnap;
-    if (!ops.length) return;
+
+    const extraPaths = Array.from(this.pendingSyncPaths);
+    this.pendingSyncPaths.clear();
+    if (!ops.length && !extraPaths.length) return;
 
     const calloutTitle = this.plugin.settings.calloutTitle || FORK_FEATURES.frontmatterLinks.DEFAULT_CALLOUT_TITLE;
-    const applied = await FORK_FEATURES.frontmatterLinks.syncCanvasCalloutLinks(this.plugin.app, ops, nextSnap, scheme, calloutTitle);
+    const applied = await FORK_FEATURES.frontmatterLinks.syncCanvasCalloutLinks(
+      this.plugin.app,
+      ops,
+      nextSnap,
+      schemeFile,
+      calloutTitle,
+      extraPaths
+    );
     if (!applied.length) return;
     const last = applied[applied.length - 1];
-    const key = last.type === 'remove' ? 'notice.unlinked' : last.type === 'replace' ? 'notice.linkUpdated' : 'notice.linked';
-    this.showLinkToast(t(key, { a: last.fromName, b: last.toName }));
+    if (last.fromName && last.toName) {
+      const key = last.type === 'remove' ? 'notice.unlinked' : last.type === 'replace' ? 'notice.linkUpdated' : 'notice.linked';
+      this.showLinkToast(t(key, { a: last.fromName, b: last.toName }));
+    }
   }
 
   async toggleEdgesLink(edges) {
@@ -3286,7 +3350,16 @@ class CultCanvasPlugin extends obsidian.Plugin {
     // The text editor of a card is an iframe: give it the board font and the card colour,
     // so the text looks the same while editing as after it (the rest is in styles.css).
     on('advanced-canvas:node-editing-state-changed', (canvas, node, editing) => { if (editing && this.boards.has(canvas)) void this.styleEditor(node); });
-    on('advanced-canvas:node-removed', (canvas) => this.dirtyBoard(canvas));
+    on('advanced-canvas:node-removed', (canvas, node) => {
+      const b = board(canvas);
+      if (b && !b.importing) { b.trackNodePaths(node); b.scheduleEdgeLinkSync(30); }
+      this.dirtyBoard(canvas);
+    });
+    on('advanced-canvas:edge-removed', (canvas, edge) => {
+      const b = board(canvas);
+      if (b && !b.importing) { b.trackEdgePaths(edge); b.scheduleEdgeLinkSync(30); }
+      this.dirtyBoard(canvas);
+    });
     on('advanced-canvas:node-moved', (canvas, node) => {
       const b = board(canvas);
       if (b && !b.importing) b.snapEdgesFor(node ? [node] : null);
